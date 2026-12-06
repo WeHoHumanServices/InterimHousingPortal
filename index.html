@@ -2755,7 +2755,12 @@ const App = {
     });
 
     if (error) {
-      errorEl.textContent = error.message || 'The login link could not be sent.';
+      // shouldCreateUser:false makes Supabase refuse emails it does not know
+      // ("Signups not allowed for otp"). Most often that is a partner agency
+      // trying to submit a referral through staff sign-in.
+      errorEl.textContent = /signups? not allowed|user not found/i.test(error.message || '')
+        ? 'This email does not have a staff account. Partner agencies submitting a referral do not need one: use "Submit a referral" and enter your agency access code. Need a staff account? Contact the City program monitor.'
+        : (error.message || 'The login link could not be sent.');
       return;
     }
     errorEl.style.color = '#2D7A4F';
@@ -13086,6 +13091,21 @@ const App = {
     </div>`;
   };
 
+  // Some required documents are really two separate forms. Homeless
+  // verification needs both LAHSA Form 6053 and Form 2199, so it gets one
+  // required upload box per form. Both files are filed under the same
+  // doc_type, which the server already accepts (up to 20 attachments).
+  App.referralDocSlots = function(doc){
+    if (doc === 'homeless_verification') return [
+      { key:'homeless_verification__6053', label:'Form 6053' },
+      { key:'homeless_verification__2199', label:'Form 2199' }
+    ];
+    return [{ key:doc, label:null }];
+  };
+  App.referralDocMissing = function(st, doc){
+    return this.referralDocSlots(doc).filter(sl => !st.files?.[sl.key]);
+  };
+
   App.referralFormStepHtml = function(st){
     const pf = st.programForm || {};
     const req = requiredFields(st).map(f => f.key);
@@ -13096,7 +13116,6 @@ const App = {
 
     const crit = (c) => {
       const showDoc = c.doc && (!c.conditional || st.caseNotesMethod === 'Documents attached');
-      const chosen = st.files[c.doc];
       return `<div class="referral-crit" data-crit="${esc(c.key)}">
         <label class="referral-crit-top">
           <input type="checkbox" class="ref-crit" data-key="${esc(c.key)}" id="chk-${esc(c.key)}">
@@ -13110,10 +13129,14 @@ const App = {
             </div>
           </div>` : ''}
         ${showDoc ? `<div class="referral-file">
-            <label class="field-label" for="file-${esc(c.doc)}">${esc(c.docLabel)} <span style="color:#C0392B;">*</span></label>
-            <input type="file" id="file-${esc(c.doc)}" data-doc="${esc(c.doc)}" class="ref-file"
-                   accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.doc,.docx">
-            ${chosen ? `<div class="referral-doc-note">${esc(chosen.name)}</div>` : ''}
+            <div class="field-label" style="margin-bottom:6px;">${esc(c.docLabel)} <span style="color:#C0392B;">*</span></div>
+            ${App.referralDocSlots(c.doc).map(sl => `<div style="margin-bottom:8px;">
+              ${sl.label ? `<label class="field-label" for="file-${esc(sl.key)}" style="font-weight:600;">${esc(sl.label)} <span style="color:#C0392B;">*</span></label>` : ''}
+              <input type="file" id="file-${esc(sl.key)}" data-doc="${esc(sl.key)}" class="ref-file"
+                     ${sl.label ? '' : `aria-label="${esc(c.docLabel)}"`}
+                     accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.doc,.docx">
+              ${st.files[sl.key] ? `<div class="referral-doc-note">${esc(st.files[sl.key].name)}</div>` : ''}
+            </div>`).join('')}
           </div>` : ''}
       </div>`;
     };
@@ -13302,7 +13325,7 @@ const App = {
         if (c.conditional && !st.caseNotesMethod) return false;
         if (c.doc && c.required){
           const needed = !c.conditional || st.caseNotesMethod === 'Documents attached';
-          if (needed && !st.files?.[c.doc]) return false;
+          if (needed && this.referralDocMissing(st, c.doc).length) return false;
         }
         return true;
       });
@@ -13394,7 +13417,8 @@ const App = {
       if (c.conditional && !st.caseNotesMethod) missing.push('how the case notes criterion will be met');
       if (c.doc && c.required){
         const needed = !c.conditional || st.caseNotesMethod === 'Documents attached';
-        if (needed && !st.files?.[c.doc]) missing.push('the ' + c.doc.replace(/_/g,' ') + ' document');
+        if (needed) this.referralDocMissing(st, c.doc).forEach(sl =>
+          missing.push(sl.label ? sl.label + ' (' + c.doc.replace(/_/g,' ') + ')' : 'the ' + c.doc.replace(/_/g,' ') + ' document'));
       }
     });
     return [...new Set(missing)];
@@ -13414,7 +13438,12 @@ const App = {
     st.busy = true; st.busyMsg = 'Uploading files…'; st.error = ''; this.renderReferralStep();
 
     const queue = [];
-    (st.criteria || []).forEach(c => { if (c.doc && st.files[c.doc]) queue.push({ doc_type:c.doc, file:st.files[c.doc] }); });
+    (st.criteria || []).forEach(c => {
+      if (!c.doc) return;
+      this.referralDocSlots(c.doc).forEach(sl => {
+        if (st.files[sl.key]) queue.push({ doc_type:c.doc, file:st.files[sl.key], label:sl.label });
+      });
+    });
     (st.files.supporting || []).forEach(f => queue.push({ doc_type:'supporting', file:f }));
 
     const attachments = [];
@@ -13430,7 +13459,7 @@ const App = {
         this.renderReferralStep();
         return;
       }
-      attachments.push({ doc_type:item.doc_type, file_path:path, file_name:item.file.name,
+      attachments.push({ doc_type:item.doc_type, file_path:path, file_name:(item.label ? item.label + ' - ' : '') + item.file.name,
                          file_size:String(item.file.size||''), mime_type:item.file.type||null });
     }
 
