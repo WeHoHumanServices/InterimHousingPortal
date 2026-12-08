@@ -10984,7 +10984,7 @@ const App = {
     el.innerHTML = `<div class="page-header">
         <div><h1 class="page-title">Referrals</h1>
           <div class="page-subtitle">Referrals from partner agencies.</div></div>
-        ${this.isAdmin?.() ? `<button class="btn btn-gold" id="btn-referral-codes">Manage Agency Codes</button>` : ''}
+        ${this.canManageReferralCodes?.() ? `<button class="btn btn-gold" id="btn-referral-codes">Manage Agency Codes</button>` : ''}
       </div>
       <div class="table-filter-row" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
         ${chip('Open', open.length)}${chip('All', all.length)}${STATUSES.map(s => chip(s, counts[s])).join('')}
@@ -11903,7 +11903,7 @@ const App = {
           <div class="page-subtitle">Every referral and its section&nbsp;4 deadlines.</div></div>
         <div class="client-actions">
           <button class="btn btn-gold" id="btn-log-referral">Log a Referral</button>
-          ${this.isAdmin?.() ? `<button class="btn btn-ghost" id="btn-referral-codes">Manage Agency Codes</button>` : ''}
+          ${this.canManageReferralCodes?.() ? `<button class="btn btn-ghost" id="btn-referral-codes">Manage Agency Codes</button>` : ''}
         </div>
       </div>
 
@@ -13579,6 +13579,19 @@ const App = {
       .filter(l => l.program_id === pid && l.active).map(l => l.agency_id));
     this.data.referralAgencies = (agencies.data || []).filter(a => here.has(a.id));
     this.data.allReferralAgencies = agencies.data || [];
+
+    // City admins always manage codes. Agency staff may too, for this program
+    // only, when the City has turned on can_manage_referral_codes for their
+    // membership; the database enforces the same rule.
+    this._refCodeManager = false;
+    if (!this.isAdmin?.()){
+      const { data: ok, error: permErr } = await this.sb.rpc('holloway_can_manage_ref_codes', { p_program_id: pid });
+      this._refCodeManager = !permErr && ok === true;
+    }
+  };
+
+  App.canManageReferralCodes = function(){
+    return !!(this.isAdmin?.() || this._refCodeManager);
   };
 
   App.agencyProgramIds = function(agencyId){
@@ -13602,7 +13615,9 @@ const App = {
     previousOpenReferralCodes.call(this);
     const body = document.getElementById('refcodes-body');
     if (!body) return;
-    const programs = this.availablePrograms || [];
+    const programs = this.isAdmin?.()
+      ? (this.availablePrograms || [])
+      : (this.availablePrograms || []).filter(p => p.id === this.program?.id);
 
     // Which programs a new code covers, in the issue form.
     const issueSection = [...body.querySelectorAll('.form-section')]
