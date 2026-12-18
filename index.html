@@ -22698,6 +22698,396 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
+/* ============================================================
+   Dashboard for monthly bed programs (Glendale).
+
+   Order: four tiles (people in the program, billable nights, fee-for-service
+   against the cap, City advance) · one action list · people each night with
+   that night's roster · contract goals with a pace marker · everything else
+   folded under "More program detail".
+
+   Reads only. Holloway (quarterly, no bed inventory) and fiscal-only users
+   keep the dashboard they have.
+   ============================================================ */
+(function(){
+  const esc = s => App.escape(s ?? '');
+  const on = () => !!App.program && App.isShelterProgram?.() && !App.hasQuarterlyReport?.();
+  const DONE = ['submitted', 'resubmitted', 'approved', 'accepted', 'paid'];
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
+  const at = iso => new Date(iso + 'T12:00:00');
+  const short = iso => at(iso).toLocaleDateString('en-US', { month:'short', day:'numeric' });
+  const monthName = iso => at(iso).toLocaleDateString('en-US', { month:'long' });
+  const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+  const shift = (iso, days) => { const d = at(iso); d.setDate(d.getDate() + days); return App.localDate(d); };
+  const shiftMonth = (m, n) => { const d = at(m); d.setMonth(d.getMonth() + n); return App.localDate(d); };
+  const monthOf = iso => iso.slice(0, 7) + '-01';
+
+  /* ---------------------------------------------------------- bed nights
+     The exit date is not a night in a bed. The Bed Board already counts it
+     that way; this brings Program to Date into line with it. */
+  const baseProgramToDate = App.programToDate;
+  App.programToDate = function(){
+    const p = baseProgramToDate.apply(this, arguments);
+    if (!p || !p.opened || !this.programHas?.('has_beds')) return p;
+    const today = this.localDate();
+    const exitDays = (this.data?.allClients || []).filter(c => {
+      const x = this.dateOnly(c.exit_date), e = this.dateOnly(c.entry_date);
+      return e && x && e <= today && x >= p.opened && x <= today;
+    }).length;
+    p.bedNights = Math.max(0, p.bedNights - exitDays);
+    return p;
+  };
+
+  /* ---------------------------------------------------------------- data */
+  const dataKey = () => [App.program?.id, App.fiscalYear].join('|');
+  const period = () => App.contractPeriod || {};
+  const rangeEnd = () => App.dateMin(App.localDate(), period().end || App.localDate());
+
+  App.loadDashData = async function(){
+    const key = dataKey(), pid = this.program.id, from = period().start, to = rangeEnd();
+    const nights = [];
+    let failed = !from;
+    // The API returns at most 1,000 rows a request, so read a page at a time.
+    for (let i = 0; !failed && from <= to; i += 1000) {
+      const { data, error } = await this.sb.from('holloway_bed_nights')
+        .select('service_date,bed_id,client_id,occupied,absent,billable,rate')
+        .eq('program_id', pid).eq('occupied', true)
+        .gte('service_date', from).lte('service_date', to)
+        .order('service_date').order('bed_id').range(i, i + 999);
+      if (error) { console.warn('dashboard bed nights', error); failed = true; break; }
+      nights.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    let advance = null;
+    if (this.fiscalIsAdvance?.() && this.canViewFiscal?.()) {
+      const [y, s] = await Promise.all([
+        this.sb.from('holloway_fiscal_years').select('official_total').eq('program_id', pid).eq('fiscal_year', this.fiscalYear).maybeSingle(),
+        this.sb.from('holloway_fiscal_submissions').select('invoice_month,status,invoice_total').eq('program_id', pid).eq('fiscal_year', this.fiscalYear).order('invoice_month')
+      ]);
+      if (!y.error && !s.error) advance = { total: Number(y.data?.official_total || 0), rows: s.data || [] };
+    }
+    const by = new Map();
+    nights.forEach(n => {
+      const d = this.dateOnly(n.service_date), o = by.get(d) || { rows: [], people: 0, bill: 0, amount: 0 };
+      o.rows.push(n);
+      if (!n.absent) o.people++;
+      if (n.billable) { o.bill++; o.amount += Number(n.rate || 0); }
+      by.set(d, o);
+    });
+    return { key, failed, by, advance };
+  };
+
+  const dash = () => (App._dash && App._dash.key === dataKey()) ? App._dash : null;
+  // Any reload of the portal's records makes the loaded nights out of date.
+  const baseLoadAll = App.loadAll;
+  App.loadAll = async function(){ const r = await baseLoadAll.apply(this, arguments); this._dashStale = true; return r; };
+
+  const billing = (from, to) => {
+    let nights = 0, amount = 0;
+    dash()?.by.forEach((o, d) => { if (d >= from && d <= to) { nights += o.bill; amount += o.amount; } });
+    return { nights, amount };
+  };
+
+  /* --------------------------------------------------------- action list */
+  const baseTodos = App.shelterTodos;
+  App.shelterTodos = function(){
+    const items = baseTodos.apply(this, arguments);
+    if (!on()) return items;
+    const today = this.localDate(), thisMonth = monthOf(today), admin = this.isAdmin();
+    const start = period().start ? monthOf(period().start) : null;
+    const extra = [];
+    const months = [];
+    for (let m = start; m && m < thisMonth && m <= (period().end || m); m = shiftMonth(m, 1)) months.push(m);
+
+    if (admin) {
+      // City staff see what Ascencia still owes, not only what has arrived.
+      months.forEach(m => {
+        const st = (this.data.monthlyReports || []).find(r => this.dateOnly(r.report_month) === m)?.status || 'draft';
+        const due = shift(shiftMonth(m, 1), 14);
+        if (!DONE.includes(st) && due < today)
+          extra.push({ level:'late', text:`${monthName(m)} monthly report not submitted`, cite:'Section 12.2 · by the 15th', action:'monthly', label:'Open report', target:{ month:m }, due });
+      });
+      (dash()?.advance?.rows || []).filter(s => ['submitted', 'resubmitted'].includes(s.status)).forEach(s => {
+        const m = this.dateOnly(s.invoice_month);
+        extra.push({ level:'due', tag:'City review', text:`${monthName(m)} expense report, ${money(s.invoice_total)}`, cite:'Submitted by Ascencia', action:'fiscal', label:'Review', target:{ fiscalMonth:m }, due:null });
+      });
+    }
+    // Months with billable nights whose invoice has not come in.
+    if (this.programHas('has_ffs_invoice') && dash()) months.forEach(m => {
+      const b = billing(m, shift(shiftMonth(m, 1), -1)), st = this.ffsInvoice?.(m)?.status || 'draft';
+      if (b.nights && !DONE.includes(st) && st !== 'void')
+        extra.push({ level:'due', tag:'Not submitted', text:`${monthName(m)} bed night invoice, ${plural(b.nights, 'night')} (${money(b.amount)})`, cite:'Section 13.2', action:'ffs', label:'Open invoice', target:{ ffsMonth:m }, due:null });
+    });
+    const open = (this.data.clientIncidents || []).filter(i => /^open$/i.test(String(i.status || '').trim()));
+    if (open.length) extra.push({ level:'info', tag:'Open', text:`${plural(open.length, 'open incident')} to close or update`, cite:'Incident Log', action:'incident-log', label:'Open log', target:null, due:null });
+    const noPlan = items.find(t => /without an uploaded housing plan/.test(t.text));
+    if (noPlan) noPlan.tag = 'Missing';
+    const rank = { late:0, due:1, info:2 };
+    return items.concat(extra).sort((a, b) => rank[a.level] - rank[b.level]);
+  };
+
+  const baseOpenTarget = App.openTodoTarget;
+  App.openTodoTarget = function(t){
+    if (t?.target?.ffsMonth) this._ffsMonth = t.target.ffsMonth;
+    if (t?.target?.fiscalMonth) this.fiscalMonth = t.target.fiscalMonth;
+    return baseOpenTarget.apply(this, arguments);
+  };
+
+  const baseRenderTodos = App.renderShelterTodos;
+  App.renderShelterTodos = function(){
+    const r = baseRenderTodos.apply(this, arguments);
+    if (!on()) return r;
+    const card = document.getElementById('shelter-todos'); if (!card) return r;
+    const title = card.querySelector('strong'); if (title) title.textContent = 'Needs action';
+    const items = this.shelterTodos();
+    card.querySelectorAll('.todo-row').forEach((row, i) => {
+      const badge = row.querySelector('.badge');
+      if (badge && items[i]?.tag) badge.textContent = items[i].tag;
+    });
+    return r;
+  };
+
+  /* --------------------------------------------------------------- tiles */
+  const tilesHtml = () => {
+    const d = dash(), today = App.localDate(), end = rangeEnd(), p = period();
+    const beds = App.bedsFor().filter(b => b.active !== false);
+    const free = beds.filter(b => App.bedStatus(b) === 'vacant_available');
+    const freeRes = free.filter(b => b.designation === 'reserved').length, freeFfs = free.length - freeRes;
+    const people = beds.filter(b => App.openStayForBed(b.id)).length;
+    const wait = '<span class="gd-wait">…</span>';
+    const tile = (view, label, value, sub, bar) => `<button type="button" class="gd-tile" data-gd-view="${view}">
+        <span class="gd-label">${label}</span><span class="gd-value">${value}</span><span class="gd-sub">${sub}</span>
+        ${bar == null ? '' : `<span class="gd-bar"><i style="width:${Math.min(100, Math.max(0, bar))}%"></i></span>`}</button>`;
+    const out = [tile('beds', 'In the program now', `${people} <small>of ${beds.length || App.bedCapacity()}</small>`,
+      `${freeRes} reserved and ${freeFfs} fee-for-service beds open`)];
+    const month = monthOf(end), mb = billing(month, end), yb = billing(p.start || month, end);
+    const none = d?.failed ? 'Could not load bed nights' : 'Loading';
+    const ready = d && !d.failed;
+    out.push(tile('ffs', `Billable nights, ${monthName(month)}`, ready ? mb.nights : (d ? '—' : wait),
+      ready ? `${money(mb.amount)} through ${short(end)}` : none));
+    const cap = Number(p.ffsAnnualCap || 0);
+    const sent = (App.data.ffsInvoices || []).filter(i => DONE.includes(i.status) && i.fiscal_year === App.fiscalYear).reduce((t, i) => t + Number(i.amount || 0), 0);
+    out.push(tile('ffs', 'Fee-for-service to date', ready ? money(yb.amount) : (d ? '—' : wait),
+      ready ? `${cap ? `of ${money(cap)} cap` : 'No cap on file'} · ${sent ? money(sent) + ' invoiced' : 'none invoiced yet'}` : none,
+      ready && cap ? yb.amount / cap * 100 : null));
+    if (App.fiscalIsAdvance?.() && App.canViewFiscal?.()) {
+      const a = d?.advance, rows = (a?.rows || []).filter(s => DONE.includes(s.status));
+      const spent = rows.reduce((t, s) => t + Number(s.invoice_total || 0), 0);
+      const names = rows.map(s => monthName(App.dateOnly(s.invoice_month)));
+      const which = !names.length ? 'no reports yet' : names.length === 1 ? `${names[0]} only` : `${names[0]} to ${names[names.length - 1]}`;
+      out.push(tile('fiscal', 'City advance reported', a ? money(spent) : (d ? '—' : wait),
+        a ? `of ${money(a.total)} · ${which}` : (d ? 'Could not load expense reports' : 'Loading'), a && a.total ? spent / a.total * 100 : null));
+    }
+    return out.join('');
+  };
+
+  /* ------------------------------------------------- people each night */
+  const bedLabel = id => App.bedsFor().find(b => b.id === id);
+  const rosterHtml = day => {
+    const o = dash()?.by.get(day);
+    const head = `<div class="gd-roster-head"><strong>${esc(at(day).toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' }))}</strong>
+      <span>${o ? `${plural(o.people, 'person', 'people')}, ${o.bill} billable` : 'No one in the program'}</span></div>`;
+    if (!o) return head;
+    const all = App.data.allClients || App.data.clients || [];
+    const order = b => (b?.designation === 'reserved' ? 0 : 1000) + Number(b?.sort_order || 0);
+    const rows = o.rows.slice().sort((a, b) => order(bedLabel(a.bed_id)) - order(bedLabel(b.bed_id)));
+    return head + `<ul class="gd-roster">${rows.map(n => {
+      const c = all.find(x => x.id === n.client_id), bed = bedLabel(n.bed_id);
+      const dates = c ? `Entered ${App.formatDate(App.dateOnly(c.entry_date))} · ${c.exit_date ? 'Exited ' + App.formatDate(App.dateOnly(c.exit_date)) : 'Still enrolled'}` : 'Enrollment dates not on file';
+      return `<li><button type="button" class="gd-id gd-tip" data-gd-client="${esc(n.client_id)}" data-tip="${esc(dates)}" aria-label="${esc(`${c ? App.clientDisplayId(c) : n.client_id}. ${dates}. Open record`)}">${esc(c ? App.clientDisplayId(c) : n.client_id)}</button>
+        <span>${esc(bed?.label || '')}${n.absent ? ' · absent' : ''}</span></li>`; }).join('')}</ul>`;
+  };
+  const windowMonths = () => {
+    const last = monthOf(rangeEnd()), first = monthOf(period().start || last);
+    let end = App._dashMonth && App._dashMonth <= last && App._dashMonth >= first ? App._dashMonth : last;
+    const list = [end];
+    while (list.length < 3 && shiftMonth(list[0], -1) >= first) list.unshift(shiftMonth(list[0], -1));
+    while (list.length < 3 && shiftMonth(list[list.length - 1], 1) <= last) list.push(shiftMonth(list[list.length - 1], 1));
+    return { list, earlier: list[0] > first, later: list[list.length - 1] < last };
+  };
+  const nightsHtml = () => {
+    const d = dash();
+    const reserved = Number(period().reservedBeds ?? 10) || 10;
+    if (!d || d.failed) return `<div class="card gd-card"><div class="gd-head"><h2 class="card-title">People each night</h2></div><div class="card-body gd-blank">${d ? 'Bed nights could not be loaded. Refresh the page to try again.' : 'Loading bed nights…'}</div></div>`;
+    const w = windowMonths(), end = rangeEnd(), days = [];
+    for (let x = App.dateMax(w.list[0], period().start); x <= end && x < shiftMonth(w.list[w.list.length - 1], 1); x = shift(x, 1)) days.push(x);
+    if (!days.length) return '';
+    if (!days.includes(App._dashDay)) App._dashDay = days[days.length - 1];
+    const max = Math.max(App.bedCapacity(), reserved + 1, ...days.map(x => d.by.get(x)?.people || 0));
+    const groups = w.list.map(m => ({ m, days: days.filter(x => monthOf(x) === m) })).filter(g => g.days.length);
+    const bar = x => { const o = d.by.get(x), n = o?.people || 0, b = o?.bill || 0;
+      return `<button type="button" class="gd-night${b ? ' is-bill' : ''}" data-gd-day="${x}" tabindex="${x === App._dashDay ? 0 : -1}" aria-pressed="${x === App._dashDay}"
+        aria-label="${short(x)}: ${plural(n, 'person', 'people')}, ${b} billable" title="${short(x)}: ${plural(n, 'person', 'people')}, ${b} billable"><i style="height:${n / max * 100}%"></i></button>`; };
+    return `<div class="card gd-card"><div class="gd-head"><div><h2 class="card-title">People each night</h2>
+          <div class="field-hint">Select a night to see who was in the program. Gold nights had more than ${reserved} people, so fee-for-service is billable.</div></div>
+        ${w.earlier || w.later ? `<div class="gd-page"><button type="button" class="btn btn-ghost btn-sm" data-gd-page="-1" ${w.earlier ? '' : 'disabled'}>Earlier</button><button type="button" class="btn btn-ghost btn-sm" data-gd-page="1" ${w.later ? '' : 'disabled'}>Later</button></div>` : ''}</div>
+      <div class="card-body gd-nights">
+        <div class="gd-chart"><div class="gd-plot"><div class="gd-line" style="bottom:${reserved / max * 100}%"><span>${reserved} reserved beds</span></div>
+          ${groups.map(g => `<div class="gd-month" style="flex:${g.days.length}">${g.days.map(bar).join('')}</div>`).join('')}</div>
+          <div class="gd-axis">${groups.map(g => { const t = billing(g.m, shift(shiftMonth(g.m, 1), -1)); return `<div style="flex:${g.days.length}"><strong>${monthName(g.m).slice(0, 3)}</strong><span>${t.nights} billable</span></div>`; }).join('')}</div></div>
+        <div class="gd-side" id="gd-roster" aria-live="polite">${rosterHtml(App._dashDay)}</div>
+      </div></div>`;
+  };
+
+  /* --------------------------------------------------------------- goals */
+  const goalsHtml = () => {
+    const goals = App.contractGoals?.() || [], progress = App.data?.goalProgress || {}, p = period();
+    if (!goals.length) return '';
+    const total = p.start && p.end ? App.daysInclusive(p.start, p.end) : 0;
+    const pace = total ? Math.min(1, App.daysInclusive(p.start, rangeEnd()) / total) : 0;
+    const shown = goals.filter(g => { const r = progress[g.metric_key]; return r && r.measurable !== false && r.actual != null; });
+    const later = goals.filter(g => !shown.includes(g));
+    const row = g => {
+      const r = progress[g.metric_key], actual = Number(r.actual), target = g.target_value == null ? null : Number(g.target_value), rate = g.kind === 'rate';
+      const exp = !rate && target ? target * pace : null, behind = exp != null && actual < Math.floor(exp);
+      const unit = rate ? '%' : '';
+      const note = target == null ? 'No target on file' : rate ? (actual >= target ? 'Meeting the target' : 'Below the target')
+        : actual >= target ? 'Target met' : `${behind ? 'Behind pace' : 'On pace'} · ${Math.floor(exp)} expected by now`;
+      const width = target ? Math.min(100, actual / target * 100) : 0;
+      return `<div class="gd-goal"><span class="gd-goal-name gd-tip" tabindex="0" data-tip="${esc(g.description || g.label)}">${esc(g.label)}</span>
+        <span class="gd-track${behind ? ' is-behind' : ''}" aria-hidden="true"><i style="width:${width}%"></i>${exp != null ? `<u style="left:${pace * 100}%"></u>` : ''}</span>
+        <span class="gd-goal-num">${actual}${unit}${target == null ? '' : ` of ${target}${unit}`}</span>
+        <span class="gd-goal-note${behind ? ' is-behind' : ''}">${esc(note)}</span></div>`;
+    };
+    return `<div class="card gd-card" id="gd-goals"><div class="gd-head"><div><h2 class="card-title">Contract goals</h2>
+        <div class="field-hint">The line marks where each goal should be today, ${Math.round(pace * 100)}% through ${esc(p.label || 'the contract year')}. Hover over a goal for its definition.</div></div></div>
+      <div class="card-body">${shown.map(row).join('')}
+        ${later.length ? `<div class="gd-later">Nothing to measure yet: ${later.map(g => `<span class="gd-tip" tabindex="0" data-tip="${esc(g.description || g.label)}">${esc(g.label)}</span>`).join(', ')}</div>` : ''}</div></div>`;
+  };
+
+  /* -------------------------------------------------------------- layout */
+  const paint = () => {
+    const el = document.getElementById('view-dashboard'); if (!el) return;
+    const tiles = el.querySelector('#gd-tiles'), nights = el.querySelector('#gd-nights');
+    if (tiles) tiles.innerHTML = tilesHtml();
+    if (nights) nights.innerHTML = nightsHtml();
+  };
+
+  const baseRender = App.renderDashboard;
+  App.renderDashboard = function(){
+    const out = baseRender.apply(this, arguments);
+    const el = document.getElementById('view-dashboard');
+    if (!el || !on()) return out;
+    const sub = el.querySelector('.page-subtitle');
+    if (sub) sub.textContent = `${this.programName()} · ${this.fyLabel()}`;
+    // The flag listed quarterly tasks this program doesn't have. Its one real
+    // item (housing plans) is already in the action list.
+    el.querySelector('.dashboard-ytd-intro')?.remove();
+    [...el.children].find(c => /Annual Contract Goals/.test(c.querySelector('h2,.card-title')?.textContent || ''))?.remove();
+    // Quarterly submission panel, for the same reason.
+    el.querySelectorAll('.ops-detail-dashboard .section-label').forEach(h => {
+      if (/Submission & Data Quality/.test(h.textContent)) { h.nextElementSibling?.remove(); h.remove(); }
+    });
+    const tiles = document.createElement('div'); tiles.id = 'gd-tiles'; tiles.className = 'gd-tiles';
+    const nights = document.createElement('div'); nights.id = 'gd-nights';
+    const todo = el.querySelector('#shelter-todos'), header = el.querySelector('.page-header');
+    header ? header.after(tiles) : el.prepend(tiles);
+    if (todo) tiles.after(todo);
+    (todo || tiles).after(nights);
+    nights.insertAdjacentHTML('afterend', goalsHtml());
+    paint();
+
+    if (!dash() || this._dashStale) {
+      const key = dataKey();
+      this._dashStale = false;
+      this.loadDashData().then(d => {
+        if (d.key !== dataKey()) return;
+        this._dash = d;
+        if (this.view === 'dashboard' && on()) { paint(); this.renderShelterTodos(); document.getElementById('gd-tiles')?.after(document.getElementById('shelter-todos')); }
+      }).catch(e => {
+        console.warn('dashboard data', e);
+        if (key === dataKey()) { this._dash = { key, failed: true, by: new Map(), advance: null }; if (this.view === 'dashboard') paint(); }
+      });
+    }
+    return out;
+  };
+
+  const pick = (day, focus) => {
+    App._dashDay = day;
+    document.querySelectorAll('#gd-nights [data-gd-day]').forEach(b => {
+      const hit = b.dataset.gdDay === day;
+      b.setAttribute('aria-pressed', hit); b.tabIndex = hit ? 0 : -1;
+      if (hit && focus) b.focus();
+    });
+    const side = document.getElementById('gd-roster'); if (side) side.innerHTML = rosterHtml(day);
+  };
+  document.addEventListener('click', e => {
+    const t = e.target.closest?.('#view-dashboard [data-gd-view], #view-dashboard [data-gd-day], #view-dashboard [data-gd-client], #view-dashboard [data-gd-page]');
+    if (!t) return;
+    if (t.dataset.gdView) App.showView(t.dataset.gdView);
+    else if (t.dataset.gdDay) pick(t.dataset.gdDay);
+    else if (t.dataset.gdClient) { App.showView('clients'); App.openClientForm(t.dataset.gdClient); }
+    else if (t.dataset.gdPage) { const l = windowMonths().list; App._dashMonth = shiftMonth(l[l.length - 1], Number(t.dataset.gdPage)); App._dashDay = null; paint(); }
+  });
+  document.addEventListener('keydown', e => {
+    const b = e.target.closest?.('#gd-nights [data-gd-day]');
+    if (!b || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const all = [...document.querySelectorAll('#gd-nights [data-gd-day]')], i = all.indexOf(b);
+    const j = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : Math.min(all.length - 1, Math.max(0, i + (e.key === 'ArrowLeft' ? -1 : 1)));
+    e.preventDefault(); pick(all[j].dataset.gdDay, true);
+  });
+
+  const css = document.createElement('style');
+  css.textContent = `
+    .gd-tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:16px; }
+    .gd-tile { font:inherit; text-align:left; background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px 16px; cursor:pointer; display:flex; flex-direction:column; min-width:0; }
+    .gd-tile:hover { border-color:var(--navy); }
+    .gd-tile:focus-visible, .gd-night:focus-visible, .gd-id:focus-visible, .gd-goal-name:focus-visible { outline:2px solid var(--navy); outline-offset:2px; }
+    .gd-label { font-size:13px; font-weight:600; color:var(--gray-600,#4b5563); }
+    .gd-value { font-size:28px; line-height:1.25; font-weight:800; color:var(--navy); font-variant-numeric:tabular-nums; }
+    .gd-value small { font-size:16px; font-weight:600; color:var(--gray-600,#4b5563); }
+    .gd-sub { font-size:12.5px; line-height:1.4; color:var(--gray-600,#4b5563); }
+    .gd-wait { color:var(--gray-400,#9ca3af); }
+    .gd-bar { display:block; height:5px; margin-top:8px; border-radius:99px; background:var(--gray-100,#f1f3f5); overflow:hidden; }
+    .gd-bar i { display:block; height:100%; min-width:3px; background:var(--navy); }
+    #view-dashboard #shelter-todos .todo-row { grid-template-columns:108px minmax(0,1fr) auto auto; }
+    #view-dashboard #shelter-todos .todo-row { padding:6px 0; }
+    #view-dashboard #shelter-todos .todo-text { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 10px; }
+    #view-dashboard #shelter-todos .todo-cite { font-weight:400; font-size:12px; margin:0; color:var(--gray-600,#4b5563); }
+    #view-dashboard .gd-card { margin:0 0 16px; overflow:visible; }
+    .gd-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:14px 20px 0; }
+    .gd-page { display:flex; gap:6px; }
+    .gd-blank { min-height:230px; color:var(--gray-600,#4b5563); }
+    .gd-nights { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:26px; }
+    .gd-plot { position:relative; display:flex; gap:10px; height:210px; border-bottom:1px solid var(--gray-400,#9ca3af); }
+    .gd-month { display:flex; min-width:0; height:100%; }
+    .gd-night { flex:1 1 0; min-width:0; height:100%; padding:0 1px; border:0; background:none; display:flex; align-items:flex-end; cursor:pointer; }
+    .gd-night i { display:block; width:100%; background:#8b9bb8; border-radius:2px 2px 0 0; }
+    .gd-night.is-bill i { background:var(--gold); }
+    .gd-night:hover { background:var(--gray-100,#f1f3f5); }
+    .gd-night[aria-pressed="true"] { background:#d5deec; }
+    .gd-night[aria-pressed="true"]:not(.is-bill) i { background:var(--navy); }
+    .gd-night[aria-pressed="true"].is-bill i { box-shadow:inset 0 0 0 2px var(--navy); }
+    .gd-line { position:absolute; left:0; right:0; border-top:1.5px dashed var(--navy); pointer-events:none; z-index:1; }
+    .gd-line span { position:absolute; left:0; bottom:5px; font-size:12px; font-weight:600; color:var(--navy); background:#fff; padding:0 4px 0 0; }
+    .gd-axis { display:flex; gap:10px; margin-top:6px; font-size:12.5px; color:var(--gray-600,#4b5563); }
+    .gd-axis div { min-width:0; white-space:nowrap; } .gd-axis strong { color:var(--navy); margin-right:6px; }
+    .gd-roster-head { display:flex; flex-direction:column; font-size:13px; color:var(--gray-600,#4b5563); padding-bottom:6px; border-bottom:1px solid var(--border); }
+    .gd-roster-head strong { font-size:14.5px; color:var(--navy); }
+    .gd-side { min-height:250px; }
+    .gd-roster { list-style:none; margin:4px 0 0; padding:0; }
+    .gd-roster li { display:flex; justify-content:space-between; align-items:center; font-size:13px; padding:2px 0; color:var(--gray-600,#4b5563); }
+    .gd-id { font:inherit; font-weight:600; font-variant-numeric:tabular-nums; color:var(--navy); background:none; border:0; padding:2px 0; cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
+    .gd-tip { position:relative; }
+    .gd-tip:hover::after, .gd-tip:focus-visible::after { content:attr(data-tip); position:absolute; left:0; bottom:calc(100% + 6px); z-index:30; width:max-content; max-width:290px; padding:7px 10px; border-radius:8px; background:var(--navy); color:#fff; font-size:12.5px; font-weight:500; line-height:1.4; text-align:left; white-space:normal; pointer-events:none; }
+    .gd-roster .gd-tip:hover::after, .gd-roster .gd-tip:focus-visible::after { max-width:230px; }
+    .gd-goal { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1.3fr) 74px minmax(0,1fr); gap:16px; align-items:center; padding:9px 0; border-top:1px solid var(--gray-100,#f1f3f5); font-size:14px; }
+    .gd-goal:first-child { border-top:0; }
+    .gd-goal-name { color:var(--gray-800,#1f2937); cursor:help; justify-self:start; }
+    .gd-track { position:relative; height:8px; border-radius:99px; background:var(--gray-100,#eef1f4); }
+    .gd-track i { display:block; height:100%; border-radius:99px; background:var(--green,#2d7a4f); }
+    .gd-track.is-behind i { background:var(--gold); }
+    .gd-track u { position:absolute; top:-4px; width:2px; height:16px; background:var(--navy); }
+    .gd-goal-num { font-weight:700; color:var(--navy); font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .gd-goal-note { font-size:12.5px; color:var(--gray-600,#4b5563); } .gd-goal-note.is-behind { color:#7A5200; font-weight:600; }
+    .gd-later { border-top:1px solid var(--gray-100,#f1f3f5); padding-top:10px; margin-top:2px; font-size:12.5px; color:var(--gray-600,#4b5563); } .gd-later .gd-tip { cursor:help; text-decoration:underline dotted; text-underline-offset:3px; }
+    @media (max-width:1050px){ .gd-nights { grid-template-columns:1fr; } .gd-side { min-height:0; } .gd-roster { columns:2; column-gap:30px; } }
+    @media (max-width:640px){ .gd-tiles { grid-template-columns:1fr 1fr; gap:10px; } .gd-tile { padding:12px; } .gd-value { font-size:22px; } .gd-plot, .gd-axis { gap:5px; } .gd-night { padding:0; }
+      .gd-goal { grid-template-columns:1fr auto; gap:6px 12px; } .gd-track { grid-column:1/-1; grid-row:2; } .gd-goal-note { grid-column:1/-1; } .gd-roster { columns:1; }
+      .gd-axis span { display:block; } }`;
+  document.head.appendChild(css);
+})();
+
 document.addEventListener('DOMContentLoaded', () => App.init());
 </script>
 </body>
