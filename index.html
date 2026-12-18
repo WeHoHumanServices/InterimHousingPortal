@@ -22701,10 +22701,10 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
 /* ============================================================
    Dashboard for monthly bed programs (Glendale).
 
-   Order: four tiles (people in the program, billable nights, fee-for-service
-   against the cap, City advance) · one action list · people each night with
-   that night's roster · contract goals with a pace marker · everything else
-   folded under "More program detail".
+   Order: tiles (people in the program, fee-for-service against the cap, City
+   advance) · one action list · people each night, a month at a time, with that
+   night's roster · contract goals with a pace marker · program details, closed
+   until opened. Each figure appears once.
 
    Reads only. Holloway (quarterly, no bed inventory) and fiscal-only users
    keep the dashboard they have.
@@ -22789,6 +22789,23 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
   };
 
   /* --------------------------------------------------------- action list */
+  // The same task for several months is one line; its button opens the oldest.
+  const monthList = ms => { const n = ms.map(monthName); return n.length > 3 ? `${n[0]} to ${n[n.length - 1]}` : n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0]; };
+  const groupMonths = list => {
+    const out = [];
+    list.forEach(t => {
+      if (!t.group) { out.push(t); return; }
+      if (out.some(x => x.group === t.group)) return;
+      const all = list.filter(x => x.group === t.group).sort((a, b) => a.month < b.month ? -1 : 1), first = all[0];
+      if (all.length === 1) { out.push(first); return; }
+      const names = monthList(all.map(x => x.month));
+      out.push(t.group === 'report'
+        ? { ...first, text:`${names} monthly reports not submitted`, label:`Open ${monthName(first.month)}` }
+        : { ...first, text:`${names} bed night invoices, ${plural(all.reduce((n, x) => n + x.nights, 0), 'night')} (${money(all.reduce((n, x) => n + x.amount, 0))})`, label:`Open ${monthName(first.month)}` });
+    });
+    return out;
+  };
+
   const baseTodos = App.shelterTodos;
   App.shelterTodos = function(){
     const items = baseTodos.apply(this, arguments);
@@ -22805,7 +22822,7 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
         const st = (this.data.monthlyReports || []).find(r => this.dateOnly(r.report_month) === m)?.status || 'draft';
         const due = shift(shiftMonth(m, 1), 14);
         if (!DONE.includes(st) && due < today)
-          extra.push({ level:'late', text:`${monthName(m)} monthly report not submitted`, cite:'Section 12.2 · by the 15th', action:'monthly', label:'Open report', target:{ month:m }, due });
+          extra.push({ level:'late', text:`${monthName(m)} monthly report not submitted`, group:'report', month:m, cite:'Section 12.2 · by the 15th', action:'monthly', label:'Open report', target:{ month:m }, due });
       });
       (dash()?.advance?.rows || []).filter(s => ['submitted', 'resubmitted'].includes(s.status)).forEach(s => {
         const m = this.dateOnly(s.invoice_month);
@@ -22816,14 +22833,15 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     if (this.programHas('has_ffs_invoice') && dash()) months.forEach(m => {
       const b = billing(m, shift(shiftMonth(m, 1), -1)), st = this.ffsInvoice?.(m)?.status || 'draft';
       if (b.nights && !DONE.includes(st) && st !== 'void')
-        extra.push({ level:'due', tag:'Not submitted', text:`${monthName(m)} bed night invoice, ${plural(b.nights, 'night')} (${money(b.amount)})`, cite:'Section 13.2', action:'ffs', label:'Open invoice', target:{ ffsMonth:m }, due:null });
+        extra.push({ level:'due', tag:'Not submitted', text:`${monthName(m)} bed night invoice, ${plural(b.nights, 'night')} (${money(b.amount)})`, group:'invoice', month:m, nights:b.nights, amount:b.amount, cite:'Section 13.2', action:'ffs', label:'Open invoice', target:{ ffsMonth:m }, due:null });
     });
     const open = (this.data.clientIncidents || []).filter(i => /^open$/i.test(String(i.status || '').trim()));
     if (open.length) extra.push({ level:'info', tag:'Open', text:`${plural(open.length, 'open incident')} to close or update`, cite:'Incident Log', action:'incident-log', label:'Open log', target:null, due:null });
+    items.forEach(t => { if (t.action === 'monthly' && /monthly report is overdue$/.test(t.text)) { t.group = 'report'; t.month = t.target.month; t.text = `${monthName(t.month)} monthly report not submitted`; } });
     const noPlan = items.find(t => /without an uploaded housing plan/.test(t.text));
     if (noPlan) noPlan.tag = 'Missing';
     const rank = { late:0, due:1, info:2 };
-    return items.concat(extra).sort((a, b) => rank[a.level] - rank[b.level]);
+    return groupMonths(items.concat(extra)).sort((a, b) => rank[a.level] - rank[b.level]);
   };
 
   const baseOpenTarget = App.openTodoTarget;
@@ -22843,6 +22861,9 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     card.querySelectorAll('.todo-row').forEach((row, i) => {
       const badge = row.querySelector('.badge');
       if (badge && items[i]?.tag) badge.textContent = items[i].tag;
+      const when = row.querySelector('.todo-due'); if (when) when.textContent = when.textContent.replace(/^Overdue since/, 'Since');
+      const cite = row.querySelector('.todo-cite'); if (cite) { row.title = cite.textContent; cite.remove(); }
+      row.querySelector('.btn-primary')?.classList.replace('btn-primary', 'btn-ghost');
     });
     return r;
   };
@@ -22863,12 +22884,9 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     const month = monthOf(end), mb = billing(month, end), yb = billing(p.start || month, end);
     const none = d?.failed ? 'Could not load bed nights' : 'Loading';
     const ready = d && !d.failed;
-    out.push(tile('ffs', `Billable nights, ${monthName(month)}`, ready ? mb.nights : (d ? '—' : wait),
-      ready ? `${money(mb.amount)} through ${short(end)}` : none));
     const cap = Number(p.ffsAnnualCap || 0);
-    const sent = (App.data.ffsInvoices || []).filter(i => DONE.includes(i.status) && i.fiscal_year === App.fiscalYear).reduce((t, i) => t + Number(i.amount || 0), 0);
     out.push(tile('ffs', 'Fee-for-service to date', ready ? money(yb.amount) : (d ? '—' : wait),
-      ready ? `${cap ? `of ${money(cap)} cap` : 'No cap on file'} · ${sent ? money(sent) + ' invoiced' : 'none invoiced yet'}` : none,
+      ready ? `${cap ? `of ${money(cap)} cap` : 'No cap on file'} · ${plural(mb.nights, 'night')} in ${monthName(month)}` : none,
       ready && cap ? yb.amount / cap * 100 : null));
     if (App.fiscalIsAdvance?.() && App.canViewFiscal?.()) {
       const a = d?.advance, rows = (a?.rows || []).filter(s => DONE.includes(s.status));
@@ -22897,62 +22915,94 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
       return `<li><button type="button" class="gd-id gd-tip" data-gd-client="${esc(n.client_id)}" data-tip="${esc(dates)}" aria-label="${esc(`${c ? App.clientDisplayId(c) : n.client_id}. ${dates}. Open record`)}">${esc(c ? App.clientDisplayId(c) : n.client_id)}</button>
         <span>${esc(bed?.label || '')}${n.absent ? ' · absent' : ''}</span></li>`; }).join('')}</ul>`;
   };
-  const windowMonths = () => {
-    const last = monthOf(rangeEnd()), first = monthOf(period().start || last);
-    let end = App._dashMonth && App._dashMonth <= last && App._dashMonth >= first ? App._dashMonth : last;
-    const list = [end];
-    while (list.length < 3 && shiftMonth(list[0], -1) >= first) list.unshift(shiftMonth(list[0], -1));
-    while (list.length < 3 && shiftMonth(list[list.length - 1], 1) <= last) list.push(shiftMonth(list[list.length - 1], 1));
-    return { list, earlier: list[0] > first, later: list[list.length - 1] < last };
-  };
   const nightsHtml = () => {
-    const d = dash();
-    const reserved = Number(period().reservedBeds ?? 10) || 10;
+    const d = dash(), reserved = Number(period().reservedBeds ?? 10) || 10;
     if (!d || d.failed) return `<div class="card gd-card"><div class="gd-head"><h2 class="card-title">People each night</h2></div><div class="card-body gd-blank">${d ? 'Bed nights could not be loaded. Refresh the page to try again.' : 'Loading bed nights…'}</div></div>`;
-    const w = windowMonths(), end = rangeEnd(), days = [];
-    for (let x = App.dateMax(w.list[0], period().start); x <= end && x < shiftMonth(w.list[w.list.length - 1], 1); x = shift(x, 1)) days.push(x);
-    if (!days.length) return '';
-    if (!days.includes(App._dashDay)) App._dashDay = days[days.length - 1];
-    const max = Math.max(App.bedCapacity(), reserved + 1, ...days.map(x => d.by.get(x)?.people || 0));
-    const groups = w.list.map(m => ({ m, days: days.filter(x => monthOf(x) === m) })).filter(g => g.days.length);
-    const bar = x => { const o = d.by.get(x), n = o?.people || 0, b = o?.bill || 0;
-      return `<button type="button" class="gd-night${b ? ' is-bill' : ''}" data-gd-day="${x}" tabindex="${x === App._dashDay ? 0 : -1}" aria-pressed="${x === App._dashDay}"
-        aria-label="${short(x)}: ${plural(n, 'person', 'people')}, ${b} billable" title="${short(x)}: ${plural(n, 'person', 'people')}, ${b} billable"><i style="height:${n / max * 100}%"></i></button>`; };
+    const end = rangeEnd(), first = monthOf(period().start || end), last = monthOf(end), months = [];
+    for (let m = first; m <= last; m = shiftMonth(m, 1)) months.push(m);
+    if (!months.length) return '';
+    const month = months.includes(App._dashMonth) ? App._dashMonth : last, stop = shiftMonth(month, 1), days = [];
+    for (let x = month; x < stop; x = shift(x, 1)) days.push(x);
+    const counted = days.filter(x => x <= end && x >= period().start);
+    if (!counted.includes(App._dashDay)) App._dashDay = counted[counted.length - 1];
+    const max = Math.max(App.bedCapacity(), reserved + 1, ...counted.map(x => d.by.get(x)?.people || 0));
+    const t = billing(month, shift(stop, -1));
+    const bar = x => {
+      if (!counted.includes(x)) return '<span class="gd-night is-empty"></span>';
+      const o = d.by.get(x), n = o?.people || 0, b = o?.bill || 0, say = `${short(x)}: ${plural(n, 'person', 'people')}, ${b} billable`;
+      return `<button type="button" class="gd-night${b ? ' is-bill' : ''}" data-gd-day="${x}" tabindex="${x === App._dashDay ? 0 : -1}" aria-pressed="${x === App._dashDay}" aria-label="${say}" title="${say}"><i style="height:${n / max * 100}%"></i></button>`; };
     return `<div class="card gd-card"><div class="gd-head"><div><h2 class="card-title">People each night</h2>
-          <div class="field-hint">Select a night to see who was in the program. Gold nights had more than ${reserved} people, so fee-for-service is billable.</div></div>
-        ${w.earlier || w.later ? `<div class="gd-page"><button type="button" class="btn btn-ghost btn-sm" data-gd-page="-1" ${w.earlier ? '' : 'disabled'}>Earlier</button><button type="button" class="btn btn-ghost btn-sm" data-gd-page="1" ${w.later ? '' : 'disabled'}>Later</button></div>` : ''}</div>
+          <div class="field-hint">Select a night to see its roster. Gold nights are above ${reserved} people and billable.</div></div>
+        <div class="gd-months" role="group" aria-label="Month">${months.map(m => `<button type="button" data-gd-month="${m}" aria-pressed="${m === month}" aria-label="${monthName(m)}">${monthName(m).slice(0, 3)}</button>`).join('')}</div></div>
       <div class="card-body gd-nights">
-        <div class="gd-chart"><div class="gd-plot"><div class="gd-line" style="bottom:${reserved / max * 100}%"><span>${reserved} reserved beds</span></div>
-          ${groups.map(g => `<div class="gd-month" style="flex:${g.days.length}">${g.days.map(bar).join('')}</div>`).join('')}</div>
-          <div class="gd-axis">${groups.map(g => { const t = billing(g.m, shift(shiftMonth(g.m, 1), -1)); return `<div style="flex:${g.days.length}"><strong>${monthName(g.m).slice(0, 3)}</strong><span>${t.nights} billable</span></div>`; }).join('')}</div></div>
+        <div class="gd-chart"><div class="gd-total"><span><strong>${monthName(month)}</strong> ${t.nights ? `${plural(t.nights, 'billable night')}, ${money(t.amount)}` : 'No billable nights'}</span><span class="gd-key">${reserved} reserved beds</span></div>
+          <div class="gd-plot"><div class="gd-line" style="bottom:${reserved / max * 100}%"></div>${days.map(bar).join('')}</div>
+          <div class="gd-axis" aria-hidden="true">${days.map((x, i) => `<span>${i === 0 || (i + 1) % 5 === 0 ? i + 1 : ''}</span>`).join('')}</div></div>
         <div class="gd-side" id="gd-roster" aria-live="polite">${rosterHtml(App._dashDay)}</div>
       </div></div>`;
   };
 
   /* --------------------------------------------------------------- goals */
+  const GOAL_NAME = { housingPlansAnnual:'Housing plans completed', phExitsAnnual:'Successful housing exits', benefitsAnnual:'Connected to benefits or services', retentionAnnual:'Retention follow-ups' };
   const goalsHtml = () => {
     const goals = App.contractGoals?.() || [], progress = App.data?.goalProgress || {}, p = period();
     if (!goals.length) return '';
     const total = p.start && p.end ? App.daysInclusive(p.start, p.end) : 0;
     const pace = total ? Math.min(1, App.daysInclusive(p.start, rangeEnd()) / total) : 0;
     const shown = goals.filter(g => { const r = progress[g.metric_key]; return r && r.measurable !== false && r.actual != null; });
-    const later = goals.filter(g => !shown.includes(g));
     const row = g => {
       const r = progress[g.metric_key], actual = Number(r.actual), target = g.target_value == null ? null : Number(g.target_value), rate = g.kind === 'rate';
-      const exp = !rate && target ? target * pace : null, behind = exp != null && actual < Math.floor(exp);
+      const exp = !rate && target ? target * pace : null;
       const unit = rate ? '%' : '';
       const note = target == null ? 'No target on file' : rate ? (actual >= target ? 'Meeting the target' : 'Below the target')
-        : actual >= target ? 'Target met' : `${behind ? 'Behind pace' : 'On pace'} · ${Math.floor(exp)} expected by now`;
+        : actual >= target ? 'Target met' : `${Math.floor(exp)} expected by now`;
       const width = target ? Math.min(100, actual / target * 100) : 0;
-      return `<div class="gd-goal"><span class="gd-goal-name gd-tip" tabindex="0" data-tip="${esc(g.description || g.label)}">${esc(g.label)}</span>
-        <span class="gd-track${behind ? ' is-behind' : ''}" aria-hidden="true"><i style="width:${width}%"></i>${exp != null ? `<u style="left:${pace * 100}%"></u>` : ''}</span>
+      return `<div class="gd-goal"><span class="gd-goal-name gd-tip" tabindex="0" data-tip="${esc(g.description || g.label)}">${esc(GOAL_NAME[g.metric_key] || g.label)}</span>
+        <span class="gd-track" aria-hidden="true"><i style="width:${width}%"></i>${exp != null ? `<u style="left:${pace * 100}%"></u>` : ''}</span>
         <span class="gd-goal-num">${actual}${unit}${target == null ? '' : ` of ${target}${unit}`}</span>
-        <span class="gd-goal-note${behind ? ' is-behind' : ''}">${esc(note)}</span></div>`;
+        <span class="gd-goal-note">${esc(note)}</span></div>`;
     };
     return `<div class="card gd-card" id="gd-goals"><div class="gd-head"><div><h2 class="card-title">Contract goals</h2>
-        <div class="field-hint">The line marks where each goal should be today, ${Math.round(pace * 100)}% through ${esc(p.label || 'the contract year')}. Hover over a goal for its definition.</div></div></div>
-      <div class="card-body">${shown.map(row).join('')}
-        ${later.length ? `<div class="gd-later">Nothing to measure yet: ${later.map(g => `<span class="gd-tip" tabindex="0" data-tip="${esc(g.description || g.label)}">${esc(g.label)}</span>`).join(', ')}</div>` : ''}</div></div>`;
+        <div class="field-hint">The line marks today, ${Math.round(pace * 100)}% through the contract year. Hover over a goal for its definition.</div></div></div>
+      <div class="card-body">${shown.map(row).join('')}</div></div>`;
+  };
+
+  /* ----------------------------------------------------- program details
+     One row of figures replaces Program to Date, Housing Outcomes and the
+     operational section, which repeated each other and the action list. */
+  const detailFacts = () => {
+    const p = App.programToDate(), today = App.localDate(), from = App.fyStart(), to = App.dateMin(today, App.fyEnd());
+    if (!p) return null;
+    const stay = c => App.daysInclusive(App.dateOnly(c.entry_date), App.dateOnly(c.exit_date));
+    const exits = (App.data.clients || []).filter(c => { const x = App.dateOnly(c.exit_date); return x && c.entry_date && x >= from && x <= to; });
+    return { ...p, exits, perm: exits.filter(c => App.isPermanentExit(c)).length, under: exits.filter(c => stay(c) <= 90).length,
+      avg: exits.length ? Math.round(exits.reduce((t, c) => t + stay(c), 0) / exits.length) : null };
+  };
+  const tidyDetails = el => {
+    const det = el.querySelector('#dash-more'), body = det?.querySelector('#dash-more-body'), f = detailFacts();
+    if (!det || !body || !f) return;
+    det.classList.add('gd-more'); det.removeAttribute('style');
+    det.open = !!App._dashMoreOpen;
+    det.addEventListener('toggle', () => { App._dashMoreOpen = det.open; });
+    det.querySelector('summary').outerHTML = `<summary><span><span class="card-title">Program details</span>
+      <span class="gd-more-sub">${f.served} people served, ${plural(f.exits.length, 'exit')}, ${f.bedNights.toLocaleString('en-US')} bed nights. Includes exit destinations and demographics.</span></span>
+      <span class="gd-more-btn" aria-hidden="true"></span></summary>`;
+    [...body.children].forEach(c => {
+      const t = c.querySelector('h2')?.textContent || c.textContent;
+      if (c.matches('.ops-detail-dashboard, .housing-outcome-grid') || /^\s*(Program to Date|Housing Outcomes)/.test(t)) c.remove();
+    });
+    // The count above the Yes/No bars repeats the Yes bar.
+    [...body.querySelectorAll('.demo-dashboard-card')].filter(c => /^\s*Transgender Experience/.test(c.textContent))
+      .forEach(c => [...c.children].find(x => /trans-identifying/.test(x.textContent))?.remove());
+    const stat = (label, value, sub) => `<div class="gd-stat"><span class="gd-label">${label}</span><span class="gd-value">${value}</span><span class="gd-sub">${sub}</span></div>`;
+    body.insertAdjacentHTML('afterbegin', `<div class="gd-stats">
+      ${stat('People served', f.served, `${f.carried} carried over, ${f.newIntakes} new`)}
+      ${stat('Exits', f.exits.length, `${f.perm} to permanent housing`)}
+      ${stat('Average stay at exit', f.avg == null ? '—' : `${f.avg} <small>days</small>`, f.exits.length ? `${f.under} of ${f.exits.length} left within 90 days` : 'No exits yet')}
+      ${stat('Bed nights', f.bedNights.toLocaleString('en-US'), `${f.longStays} of ${f.active} current stays past 90 days`)}</div>`);
+    const progress = App.data?.goalProgress || {};
+    const later = (App.contractGoals?.() || []).filter(g => { const r = progress[g.metric_key]; return !r || r.measurable === false || r.actual == null; });
+    if (later.length) body.insertAdjacentHTML('beforeend', `<p class="gd-later">Contract goals with nothing to measure yet: ${later.map(g => esc(g.label)).join(', ')}.</p>`);
   };
 
   /* -------------------------------------------------------------- layout */
@@ -22974,10 +23024,9 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     // item (housing plans) is already in the action list.
     el.querySelector('.dashboard-ytd-intro')?.remove();
     [...el.children].find(c => /Annual Contract Goals/.test(c.querySelector('h2,.card-title')?.textContent || ''))?.remove();
-    // Quarterly submission panel, for the same reason.
-    el.querySelectorAll('.ops-detail-dashboard .section-label').forEach(h => {
-      if (/Submission & Data Quality/.test(h.textContent)) { h.nextElementSibling?.remove(); h.remove(); }
-    });
+    tidyDetails(el);
+    // Already in the sidebar and the action list, so it no longer stands out.
+    el.querySelectorAll('.page-header .btn-primary, .page-header .btn-gold').forEach(b => { b.classList.remove('btn-primary', 'btn-gold'); b.classList.add('btn-ghost'); });
     const tiles = document.createElement('div'); tiles.id = 'gd-tiles'; tiles.className = 'gd-tiles';
     const nights = document.createElement('div'); nights.id = 'gd-nights';
     const todo = el.querySelector('#shelter-todos'), header = el.querySelector('.page-header');
@@ -23012,12 +23061,12 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     const side = document.getElementById('gd-roster'); if (side) side.innerHTML = rosterHtml(day);
   };
   document.addEventListener('click', e => {
-    const t = e.target.closest?.('#view-dashboard [data-gd-view], #view-dashboard [data-gd-day], #view-dashboard [data-gd-client], #view-dashboard [data-gd-page]');
+    const t = e.target.closest?.('#view-dashboard [data-gd-view], #view-dashboard [data-gd-day], #view-dashboard [data-gd-client], #view-dashboard [data-gd-month]');
     if (!t) return;
     if (t.dataset.gdView) App.showView(t.dataset.gdView);
     else if (t.dataset.gdDay) pick(t.dataset.gdDay);
     else if (t.dataset.gdClient) { App.showView('clients'); App.openClientForm(t.dataset.gdClient); }
-    else if (t.dataset.gdPage) { const l = windowMonths().list; App._dashMonth = shiftMonth(l[l.length - 1], Number(t.dataset.gdPage)); App._dashDay = null; paint(); }
+    else if (t.dataset.gdMonth) { App._dashMonth = t.dataset.gdMonth; App._dashDay = null; paint(); document.querySelector(`#gd-nights [data-gd-month="${t.dataset.gdMonth}"]`)?.focus(); }
   });
   document.addEventListener('keydown', e => {
     const b = e.target.closest?.('#gd-nights [data-gd-day]');
@@ -23042,16 +23091,18 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     .gd-bar i { display:block; height:100%; min-width:3px; background:var(--navy); }
     #view-dashboard #shelter-todos .todo-row { grid-template-columns:108px minmax(0,1fr) auto auto; }
     #view-dashboard #shelter-todos .todo-row { padding:6px 0; }
-    #view-dashboard #shelter-todos .todo-text { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 10px; }
-    #view-dashboard #shelter-todos .todo-cite { font-weight:400; font-size:12px; margin:0; color:var(--gray-600,#4b5563); }
+    #view-dashboard #shelter-todos .badge:not(.badge-red) { background:var(--gray-100,#f1f3f5); color:var(--gray-700,#374151); border-color:transparent; }
+    #view-dashboard #shelter-todos .todo-task { font-weight:500; }
     #view-dashboard .gd-card { margin:0 0 16px; overflow:visible; }
     .gd-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:14px 20px 0; }
-    .gd-page { display:flex; gap:6px; }
+    .gd-months { display:flex; flex-wrap:wrap; gap:4px; }
+    .gd-months button { font:inherit; font-size:13px; font-weight:600; color:var(--gray-600,#4b5563); background:none; border:1px solid transparent; border-radius:8px; padding:5px 12px; cursor:pointer; }
+    .gd-months button:hover { background:var(--gray-100,#f1f3f5); } .gd-months button[aria-pressed="true"] { background:var(--navy); color:#fff; }
+    .gd-total { display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 16px; font-size:13.5px; color:var(--gray-600,#4b5563); margin-bottom:10px; } .gd-total strong { color:var(--navy); margin-right:6px; }
     .gd-blank { min-height:230px; color:var(--gray-600,#4b5563); }
     .gd-nights { display:grid; grid-template-columns:minmax(0,1fr) 250px; gap:26px; }
-    .gd-plot { position:relative; display:flex; gap:10px; height:210px; border-bottom:1px solid var(--gray-400,#9ca3af); }
-    .gd-month { display:flex; min-width:0; height:100%; }
-    .gd-night { flex:1 1 0; min-width:0; height:100%; padding:0 1px; border:0; background:none; display:flex; align-items:flex-end; cursor:pointer; }
+    .gd-plot { position:relative; display:flex; height:200px; border-bottom:1px solid var(--gray-400,#9ca3af); }
+    .gd-night { flex:1 1 0; min-width:0; height:100%; padding:0 2px; border:0; background:none; display:flex; align-items:flex-end; cursor:pointer; } .gd-night.is-empty { cursor:default; background:none !important; }
     .gd-night i { display:block; width:100%; background:#8b9bb8; border-radius:2px 2px 0 0; }
     .gd-night.is-bill i { background:var(--gold); }
     .gd-night:hover { background:var(--gray-100,#f1f3f5); }
@@ -23059,9 +23110,8 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     .gd-night[aria-pressed="true"]:not(.is-bill) i { background:var(--navy); }
     .gd-night[aria-pressed="true"].is-bill i { box-shadow:inset 0 0 0 2px var(--navy); }
     .gd-line { position:absolute; left:0; right:0; border-top:1.5px dashed var(--navy); pointer-events:none; z-index:1; }
-    .gd-line span { position:absolute; left:0; bottom:5px; font-size:12px; font-weight:600; color:var(--navy); background:#fff; padding:0 4px 0 0; }
-    .gd-axis { display:flex; gap:10px; margin-top:6px; font-size:12.5px; color:var(--gray-600,#4b5563); }
-    .gd-axis div { min-width:0; white-space:nowrap; } .gd-axis strong { color:var(--navy); margin-right:6px; }
+    .gd-key { font-size:12.5px; } .gd-key::before { content:''; display:inline-block; width:18px; border-top:1.5px dashed var(--navy); margin-right:6px; vertical-align:4px; }
+    .gd-axis { display:flex; margin-top:5px; font-size:12px; color:var(--gray-600,#4b5563); } .gd-axis span { flex:1 1 0; min-width:0; text-align:center; overflow:visible; white-space:nowrap; }
     .gd-roster-head { display:flex; flex-direction:column; font-size:13px; color:var(--gray-600,#4b5563); padding-bottom:6px; border-bottom:1px solid var(--border); }
     .gd-roster-head strong { font-size:14.5px; color:var(--navy); }
     .gd-side { min-height:250px; }
@@ -23075,16 +23125,21 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     .gd-goal:first-child { border-top:0; }
     .gd-goal-name { color:var(--gray-800,#1f2937); cursor:help; justify-self:start; }
     .gd-track { position:relative; height:8px; border-radius:99px; background:var(--gray-100,#eef1f4); }
-    .gd-track i { display:block; height:100%; border-radius:99px; background:var(--green,#2d7a4f); }
-    .gd-track.is-behind i { background:var(--gold); }
+    .gd-track i { display:block; height:100%; border-radius:99px; background:#8b9bb8; }
     .gd-track u { position:absolute; top:-4px; width:2px; height:16px; background:var(--navy); }
     .gd-goal-num { font-weight:700; color:var(--navy); font-variant-numeric:tabular-nums; white-space:nowrap; }
-    .gd-goal-note { font-size:12.5px; color:var(--gray-600,#4b5563); } .gd-goal-note.is-behind { color:#7A5200; font-weight:600; }
-    .gd-later { border-top:1px solid var(--gray-100,#f1f3f5); padding-top:10px; margin-top:2px; font-size:12.5px; color:var(--gray-600,#4b5563); } .gd-later .gd-tip { cursor:help; text-decoration:underline dotted; text-underline-offset:3px; }
+    .gd-goal-note { font-size:12.5px; color:var(--gray-600,#4b5563); }
+    .gd-later { margin:16px 0 0; font-size:12.5px; color:var(--gray-600,#4b5563); }
+    #view-dashboard .gd-more { margin:0; border:1px solid var(--navy); overflow:hidden; }
+    .gd-more > summary { list-style:none; display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px 20px; cursor:pointer; background:#eef2f8; }
+    .gd-more > summary::-webkit-details-marker { display:none; } .gd-more > summary:hover { background:#e4eaf4; } .gd-more > summary:focus-visible { outline:2px solid var(--navy); outline-offset:-3px; }
+    .gd-more .card-title { display:block; } .gd-more-sub { font-size:13px; color:var(--gray-600,#4b5563); }
+    .gd-more-btn { flex:none; font-size:13px; font-weight:700; color:#fff; background:var(--navy); border-radius:8px; padding:8px 16px; } .gd-more-btn::before { content:"Show details"; } .gd-more[open] .gd-more-btn::before { content:"Hide details"; }
+    .gd-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0 24px; margin:18px 0 20px; } .gd-stat { display:flex; flex-direction:column; }
     @media (max-width:1050px){ .gd-nights { grid-template-columns:1fr; } .gd-side { min-height:0; } .gd-roster { columns:2; column-gap:30px; } }
-    @media (max-width:640px){ .gd-tiles { grid-template-columns:1fr 1fr; gap:10px; } .gd-tile { padding:12px; } .gd-value { font-size:22px; } .gd-plot, .gd-axis { gap:5px; } .gd-night { padding:0; }
+    @media (max-width:640px){ .gd-tiles { grid-template-columns:1fr 1fr; gap:10px; } .gd-tile { padding:12px; } .gd-value { font-size:22px; } .gd-night { padding:0 1px; } .gd-head { flex-wrap:wrap; } .gd-stats { grid-template-columns:1fr 1fr; gap:16px; } .gd-more > summary { flex-wrap:wrap; }
       .gd-goal { grid-template-columns:1fr auto; gap:6px 12px; } .gd-track { grid-column:1/-1; grid-row:2; } .gd-goal-note { grid-column:1/-1; } .gd-roster { columns:1; }
-      .gd-axis span { display:block; } }`;
+    }`;
   document.head.appendChild(css);
 })();
 
