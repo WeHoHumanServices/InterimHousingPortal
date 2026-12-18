@@ -18404,9 +18404,14 @@ const App = {
     const linked = inQuarter.filter(s => s.housing_plan_id);
     const admin = this.isAdmin();
     const active = (this.data.clients || []).filter(c => this.clientStatus(c) !== 'Exited');
-    const withPlan = active.filter(c => this.latestPlan(c.id));
+    // Plans finished during a stay can still be uploaded after the client exits.
+    const exited = (this.data.clients || []).filter(c => this.clientStatus(c) === 'Exited')
+      .sort((a, b) => String(b.exit_date || '').localeCompare(String(a.exit_date || '')));
+    const showExited = this._planView === 'exited';
+    const list = showExited ? exited : active;
+    const withPlan = list.filter(c => this.latestPlan(c.id));
 
-    const rows = active.map(c => {
+    const rows = list.map(c => {
       const plan = this.latestPlan(c.id);
       const versions = this.plansFor(c.id).length;
       const goals = this.planGoals(plan);
@@ -18419,28 +18424,48 @@ const App = {
         <td>${plan ? this.formatDate(this.dateOnly(plan.plan_date)) + (versions > 1 ? `<br><span class="field-hint">${versions} versions</span>` : '')
                    : '<span class="badge badge-amber">No plan</span>'}</td>
         <td>${goals.length ? goals.map(g => esc(g)).join('<br>') : '<span class="field-hint">—</span>'}</td>
-        <td style="text-align:right">${n}</td>
+        ${showExited ? `<td>${c.exit_date ? this.formatDate(this.dateOnly(c.exit_date)) : '—'}</td>` : `<td style="text-align:right">${n}</td>`}
         <td>${fileCell}</td>
-        <td>${admin ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-upload-plan="${esc(c.id)}">${plan ? 'New version' : 'Upload plan'}</button>`}</td>
+        <td>${admin ? '' : `<button type="button" class="btn btn-ghost btn-sm" data-upload-plan="${esc(c.id)}" aria-label="${plan ? 'New version of plan' : 'Upload plan'} for ${esc(this.clientDisplayId(c))}">${plan ? 'New version' : 'Upload plan'}</button>`}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="6" class="empty-table-state">No active clients.</td></tr>';
+    }).join('') || `<tr><td colspan="6" class="empty-table-state">No ${showExited ? 'exited' : 'active'} clients.</td></tr>`;
 
     const card = document.createElement('div');
     card.className = 'card'; card.id = 'housing-plans-card'; card.style.margin = '16px 0'; card.style.padding = '16px 20px';
     card.innerHTML = `
       <div class="page-header" style="margin-bottom:8px"><div>
         <h2 class="page-title" style="font-size:1.1rem">Housing Plans</h2>
-        <div class="page-subtitle">${withPlan.length} of ${active.length} active clients have a plan on file ·
-          ${linked.length} of ${inQuarter.length} service contacts this quarter tied to a plan</div></div></div>
+        <div class="page-subtitle">${withPlan.length} of ${list.length} ${showExited ? 'exited' : 'active'} clients have a plan on file${showExited ? '' : ` ·
+          ${linked.length} of ${inQuarter.length} service contacts this quarter tied to a plan`}</div></div>
+        <div role="group" aria-label="Clients shown" style="display:flex;gap:6px">
+          ${[['active', 'Active', active.length], ['exited', 'Exited', exited.length]].map(([k, label, count]) =>
+            `<button type="button" class="btn btn-sm ${(k === 'exited') === showExited ? 'btn-primary' : 'btn-ghost'}" data-plan-view="${k}" aria-pressed="${(k === 'exited') === showExited}">${label} (${count})</button>`).join('')}
+        </div></div>
+      ${showExited && !admin ? '<div class="field-hint" style="margin-bottom:8px">Upload plans completed during the stay. Leave it blank if no plan was completed.</div>' : ''}
       <div id="hp-form" style="display:none"></div>
       <div class="client-table-wrap"><table class="client-table"><thead><tr>
-        <th>Client</th><th>Plan date</th><th>Goals</th><th style="text-align:right">Plan services this quarter</th><th>Document</th><th></th>
+        <th>Client</th><th>Plan date</th><th>Goals</th>${showExited ? '<th>Exit date</th>' : '<th style="text-align:right">Plan services this quarter</th>'}<th>Document</th><th></th>
       </tr></thead><tbody>${rows}</tbody></table></div>`;
     const anchor = el.querySelector('.generated-metric-grid') || el.querySelector('.page-header');
     anchor ? anchor.parentNode.insertBefore(card, anchor.nextSibling) : el.prepend(card);
 
+    card.querySelectorAll('[data-plan-view]').forEach(b => b.addEventListener('click', () => {
+      this._planView = b.dataset.planView;
+      const y = window.scrollY;
+      this.renderServices();
+      window.scrollTo(0, y);
+      document.querySelector(`#housing-plans-card [data-plan-view="${this._planView}"]`)?.focus({ preventScroll:true });
+    }));
     card.querySelectorAll('[data-upload-plan]').forEach(b => b.addEventListener('click', () => this.openPlanUpload(b.dataset.uploadPlan)));
     card.querySelectorAll('[data-open-plan]').forEach(b => b.addEventListener('click', () => this.openPlanFile(b.dataset.openPlan)));
+  };
+
+  // A plan belongs to the stay: on or after entry, and no later than exit or today.
+  App.planDateRange = function(c){
+    const today = this.localDate();
+    const entry = this.dateOnly(c?.entry_date) || null;
+    const exit = c && this.clientStatus(c) === 'Exited' ? (this.dateOnly(c.exit_date) || null) : null;
+    return { entry, exit, latest: exit && exit < today ? exit : today };
   };
 
   App.openPlanUpload = function(clientId){
@@ -18448,12 +18473,15 @@ const App = {
     if (!box) return;
     const c = (this.data.clients || []).find(x => x.id === clientId) || { id: clientId };
     const prior = this.latestPlan(clientId);
+    const { entry, exit, latest } = this.planDateRange(c);
     box.style.display = '';
+    box.style.scrollMarginTop = '90px'; // keep clear of the fixed top bar
     box.innerHTML = `<div class="form-section" style="border:1px solid var(--border, #ddd);border-radius:8px;padding:14px;margin-bottom:12px">
       <div class="form-section-title">Upload housing plan · ${esc(this.clientDisplayId(c))} ${esc(this.clientName(c) || '')}</div>
       <div class="client-form-grid">
         <div class="field-group"><label class="field-label required" for="hp-date">Plan date</label>
-          <input type="date" class="field-input" id="hp-date" value="${esc(this.localDate())}"></div>
+          <input type="date" class="field-input" id="hp-date" value="${exit ? '' : esc(this.localDate())}" min="${esc(entry || '')}" max="${esc(latest)}">
+          ${exit ? `<div class="field-hint">Date the plan was completed, during the stay: ${entry ? this.formatDate(entry) + ' to ' : 'on or before '}${this.formatDate(latest)}.</div>` : ''}</div>
         <div class="field-group"><label class="field-label required" for="hp-file">Plan document</label>
           <input type="file" class="field-input" id="hp-file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic">
           <div class="field-hint">PDF, Word or a photo of the signed plan. 20 MB max.</div></div>
@@ -18481,6 +18509,9 @@ const App = {
     const notes = document.getElementById('hp-notes')?.value.trim() || null;
     if (!date) { msg('Enter the plan date.'); return; }
     if (date > this.localDate()) { msg('The plan date cannot be in the future.'); return; }
+    const range = this.planDateRange((this.data.clients || []).find(x => x.id === clientId));
+    if (range.entry && date < range.entry) { msg(`The plan date is before this client entered the program (${this.formatDate(range.entry)}).`); return; }
+    if (range.exit && date > range.exit) { msg(`The plan date is after this client exited (${this.formatDate(range.exit)}).`); return; }
     if (!file) { msg('Choose the plan document.'); return; }
     if (file.size > 20 * 1024 * 1024) { msg('That file is over 20 MB.'); return; }
 
