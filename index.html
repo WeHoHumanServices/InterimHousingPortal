@@ -14637,7 +14637,7 @@ const App = {
   App.stableExitClients = function(){
     return (this.followUpClients ? this.followUpClients() : (this.data?.clients || [])).filter(c =>
       c.exit_date && !this.isPermanentExit(c)
-      && (c.stable_exit_verified || STABLE_EXIT_CLASSES.includes(c.exit_housing_stability || '')));
+      && (c.stable_exit_verified || this.isPositiveNonPermanentExit(c) || STABLE_EXIT_CLASSES.includes(c.exit_housing_stability || '')));
   };
 
   // A ninety-day check counts towards the contract figure only if it says how
@@ -21786,9 +21786,9 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
 
      An exit to family, a spouse or partner, shared housing or a rented room,
      relocation, or another City-approved arrangement counts toward the
-     Successful Housing Exits goal only once staff confirm all four conditions
-     in the scope. The exit form asks for them when such a destination is
-     chosen; the database counts the exit when stable_exit_verified is true.
+     Successful Housing Exits goal (City decision, 12/18/2026). The exit form
+     still asks staff to confirm the four conditions in the scope, and
+     stable_exit_verified records that they did.
      Programs without the stable-exit measure (Holloway) never see this.
      ========================================================================== */
 
@@ -21812,7 +21812,7 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     const checked = !!c.stable_exit_verified;
     sel.closest('.field-group')?.insertAdjacentHTML('afterend', `<div class="field-group full" id="cf-stable-verify" style="display:none">
       <div class="stable-verify">
-        <div class="stable-verify-title">Verified stable exit <span class="field-hint">Exhibit A §8 · counts toward Successful Housing Exits when all four are confirmed</span></div>
+        <div class="stable-verify-title">Verified stable exit <span class="field-hint">Exhibit A §8 · counts toward Successful Housing Exits. Confirm all four for the file.</span></div>
         ${CRITERIA.map((t, i) => `<label class="reason-row"><input type="checkbox" class="cf-stable-crit" id="cf-stable-crit-${i}" ${checked ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}
         <div class="field-hint" id="cf-stable-status"></div>
       </div></div>`);
@@ -21822,8 +21822,8 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
       box.style.display = show ? '' : 'none';
       const n = [...box.querySelectorAll('.cf-stable-crit')].filter(x => x.checked).length;
       const st = document.getElementById('cf-stable-status');
-      st.textContent = n === CRITERIA.length ? 'Verified: counts toward the goal and starts the 30- and 90-day follow-ups.'
-        : `${n} of ${CRITERIA.length} confirmed. Not yet counted toward the goal.`;
+      st.textContent = n === CRITERIA.length ? 'Verified.'
+        : `${n} of ${CRITERIA.length} confirmed. Counts toward the goal; verification still needed for the file.`;
       st.style.color = n === CRITERIA.length ? '#1E6B3A' : '';
       if (c.stable_exit_verified_on && n === CRITERIA.length) st.textContent += ` Verified ${this.formatDate(c.stable_exit_verified_on)}${c.stable_exit_verified_by ? ' by ' + c.stable_exit_verified_by : ''}.`;
     };
@@ -21856,7 +21856,7 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     if (error) { this.toast?.('Exit saved, but the stable-exit verification could not be: ' + error.message, { error: true }); return out; }
     await this.loadAll();
     if (this.view) this.showView(this.view);
-    if (verified) this.toast?.('Verified stable exit recorded. It counts toward Successful Housing Exits.');
+    if (verified) this.toast?.('Stable exit verified.');
     return out;
   };
 
@@ -23028,7 +23028,7 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     const stat = (label, value, sub) => `<div class="gd-stat"><span class="gd-label">${label}</span><span class="gd-value">${value}</span><span class="gd-sub">${sub}</span></div>`;
     body.insertAdjacentHTML('afterbegin', `<div class="gd-stats">
       ${stat('People served', f.served, `${f.carried} carried over, ${f.newIntakes} new`)}
-      ${stat('Exits', f.exits.length, `${f.perm} to permanent housing`)}
+      ${stat('Exits', f.exits.length, `${f.perm} permanent housing · ${f.exits.filter(c => App.isPositiveNonPermanentExit(c)).length} stable placements`)}
       ${stat('Average stay at exit', f.avg == null ? '—' : `${f.avg} <small>days</small>`, f.exits.length ? `${f.under} of ${f.exits.length} left within 90 days` : 'No exits yet')}
       ${stat('Bed nights', f.bedNights.toLocaleString('en-US'), `${f.longStays} of ${f.active} current stays past 90 days`)}</div>`);
     const progress = App.data?.goalProgress || {};
