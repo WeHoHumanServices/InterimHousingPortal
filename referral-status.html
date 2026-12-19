@@ -187,7 +187,7 @@ function render(agencyName, programName, referrals) {
 
     const name = document.createElement('td');
     const client = document.createElement('strong'); client.className = 'client-name'; client.textContent = r.client_name || '\u2014';
-    const clientSub = document.createElement('small'); clientSub.textContent = 'Referral';
+    const clientSub = document.createElement('small'); clientSub.textContent = r.reference ? 'Ref ' + r.reference : 'Referral';
     name.append(client, clientSub);
 
     const submitted = document.createElement('td');

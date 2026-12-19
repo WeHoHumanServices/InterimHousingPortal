@@ -13112,6 +13112,7 @@ const App = {
     const field = f => `<div class="field-group">
       <label class="field-label ${req.includes(f.key)?'required':''}" for="${f.id}">${esc(f.label)}</label>
       <input id="${f.id}" type="${f.type||'text'}" class="field-input" value="${esc(st.values?.[f.key] || '')}">
+      ${f.key === 'case_manager_email' ? '<div class="field-hint">Status updates for this referral will be emailed here, showing client initials and a reference number only. Please check the address.</div>' : ''}
     </div>`;
 
     const crit = (c) => {
@@ -23172,6 +23173,46 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
       .gd-goal { grid-template-columns:1fr auto; gap:6px 12px; } .gd-track { grid-column:1/-1; grid-row:2; } .gd-goal-note { grid-column:1/-1; } .gd-roster { columns:1; }
     }`;
   document.head.appendChild(css);
+})();
+
+(function(){
+  /* Email updates to the referring contact. On by default for new partner
+     referrals; staff can turn them off for one referral here. The emails are
+     queued by a database trigger when the status or decision changes. */
+  const esc = s => App.escape(s ?? '');
+  const previousOpenReferralDetailForUpdates = App.openReferralDetail;
+  App.openReferralDetail = function(id){
+    previousOpenReferralDetailForUpdates.call(this, id);
+    const r = (this.data.referrals || []).find(x => x.id === id);
+    const body = document.getElementById('referral-detail-body');
+    if (!r || !body || r.referral_source !== 'partner_agency' || r.agency_updates === undefined) return;
+
+    const box = document.createElement('div');
+    box.className = 'form-section';
+    box.innerHTML = `<div class="form-section-title">Email Updates to Referring Contact</div>
+      <label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;">
+        <input type="checkbox" id="ref-agency-updates" ${r.agency_updates ? 'checked' : ''}>
+        <span>Email status updates to ${esc(r.case_manager_email || 'the referring contact')}</span></label>
+      <div class="field-hint" id="ref-agency-updates-state" style="margin-top:6px;">Reference ${esc(String(r.id).slice(0,8).toUpperCase())}. Emails show client initials and the reference only.</div>`;
+    const after = [...body.querySelectorAll('.form-section')]
+      .find(s => (s.querySelector('.form-section-title')?.textContent || '').trim() === 'Referring Agency and Case Manager');
+    if (after) after.insertAdjacentElement('afterend', box); else body.appendChild(box);
+
+    const input = box.querySelector('#ref-agency-updates'), state = box.querySelector('#ref-agency-updates-state');
+    input.addEventListener('change', async () => {
+      const on = input.checked;
+      input.disabled = true;
+      const { data, error } = await this.sb.from('holloway_referrals').update({ agency_updates: on }).eq('id', id).select('id');
+      input.disabled = false;
+      if (error || !data?.length) {
+        input.checked = !on;
+        state.textContent = 'Could not save: ' + (error?.message || 'you do not have access to change this referral.');
+        return;
+      }
+      r.agency_updates = on;
+      state.textContent = on ? 'Updates are on.' : 'Updates are off for this referral.';
+    });
+  };
 })();
 
 document.addEventListener('DOMContentLoaded', () => App.init());
