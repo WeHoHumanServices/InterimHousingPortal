@@ -321,14 +321,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 /* v3 additions: word-count gauge, totals reconciliation, sortable headers, roster pager, sr-only, focus styles */
 
-.word-gauge-fill { height:100%; border-radius:8px; transition:width .25s ease, background-color .25s ease; }
-.word-gauge-fill.amber { background:var(--amber); }
-.word-gauge-fill.green { background:var(--green); }
-.word-gauge-fill.red { background:var(--red); }
-.word-count-text { font-size:12px; font-weight:700; min-width:120px; text-align:right; }
-.word-count-text.amber { color:var(--amber); }
-.word-count-text.green { color:var(--green); }
-.word-count-text.red { color:var(--red); }
 .field-textarea.auto-grow { overflow:hidden; resize:none; }
 .narrative-section-block { padding:18px 0; border-bottom:1px solid var(--gray-100); }
 .narrative-section-block:first-child { padding-top:2px; }
@@ -449,12 +441,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   --shadow-lg: 0 24px 72px rgba(15, 23, 42, .18);
   --radius: 9px;
   --radius-lg: 16px;
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
 }
 
 html { scroll-behavior: smooth; }
@@ -880,32 +866,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 
 /* Dashboard redesign: performance-first layout, demographics, collapsed ops */
 
-.demo-summary-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:22px; }
-.demo-group-title { font-size:11px; font-weight:700; letter-spacing:.03em; color:var(--gray-500); margin-bottom:10px; }
-.demo-bar-row { display:flex; align-items:center; gap:8px; margin-bottom:7px; }
-.demo-bar-label { font-size:11.5px; color:var(--gray-800); width:88px; flex:0 0 88px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.demo-bar-track { flex:1; background:var(--gray-100); border-radius:4px; height:8px; }
-.demo-bar-fill { height:8px; border-radius:4px; }
-.demo-bar-pct { font-size:10.5px; color:var(--gray-500); width:64px; flex:0 0 64px; text-align:right; white-space:nowrap; }
-@media (max-width:800px) { .demo-summary-grid { grid-template-columns:1fr; gap:18px; } }
-
-/* ── HERO METRIC: TARGET COMPARISON ──────────────────────────────────────
-   The headline PH rate used to render unconditionally green, so a failing
-   number looked exactly like a passing one. Tone is now driven by
-   performance against CONFIG.PH_RATE_TARGET, and a meter puts the target
-   on screen as a physical mark rather than leaving it implied.          */
-
-/* margin-bottom clears the "target" caption rendered under the tick mark. */
-
-/* ── TRENDS: sparklines + prior-quarter deltas ───────────────────────────
-   Single series per sparkline, so no legend — the metric label above names
-   it. Line sits in the de-emphasis gray with the current quarter marked in
-   the accent; the numbers stay in text tokens rather than wearing the data
-   colour. Delta colour is direction × whether up is good, which is why
-   average length of stay passes goodDirection:'down'.                    */
-
-.spark { flex:0 0 auto; overflow:visible; }
-.spark circle[fill="transparent"] { cursor:default; }
 
 /* gray-400 is only 2.93:1 on white — under the 4.5:1 AA floor for text this
    small. New trend text uses gray-500 (4.90:1) so it is actually readable. */
@@ -1341,7 +1301,6 @@ th.sortable:hover { color:var(--navy); }
   --font-display: 'Archivo', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-ui: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-sans: var(--font-ui);
-  --font-num: 'Manrope', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Surfaces spend their emphasis by role: a hairline for a container, a
      shadow only for something that genuinely sits above the page. */
@@ -1362,7 +1321,7 @@ body{
 button, input, select, textarea { font-family: var(--font-ui); }
 
 /* ---- things that name something take the serif ---- */
-.page-title, .card-title, .form-modal-title, .login-title, .brand-program, .print-title, .fiscal-invoice-title, .kpi-value, .mr-stat-value, .bed-stat-value, .sla-card-value, .cg-value, .tally dd, .goal-name {
+.page-title, .card-title, .form-modal-title, .login-title, .brand-program, .print-title, .fiscal-invoice-title, .kpi-value, .mr-stat-value, .bed-stat-value, .sla-card-value, .cg-value, .goal-name {
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: -.022em;
@@ -1375,10 +1334,10 @@ button, input, select, textarea { font-family: var(--font-ui); }
 
 /* Figures are the display face's other job: set them a touch tighter so a
    column of them reads as one block rather than as separate words. */
-.kpi-value, .mr-stat-value, .bed-stat-value, .sla-card-value, .cg-value, .tally dd { letter-spacing: -.03em; }
+.kpi-value, .mr-stat-value, .bed-stat-value, .sla-card-value, .cg-value { letter-spacing: -.03em; }
 
 /* Figures are read in columns, so they line up in columns. */
-.kpi-value, .mr-stat-value, .bed-stat-value, .sla-card-value, .cg-value, .tally dd, .client-table td, .svc-table td, .print-table td, table td, table th {
+.kpi-value, .mr-stat-value, .bed-stat-value, .sla-card-value, .cg-value, .client-table td, .svc-table td, .print-table td, table td, table th {
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
 }
@@ -1677,7 +1636,7 @@ button, input, select, textarea { font-family: var(--font-ui); }
   }
   #app .fiscal-kpi .sub, #app .ytd-kpi .sub, #app .today-card .sub, #app .exit-tile-sub, #app .outcome-stat .sub,
   #app .contract-goal-basis, #app .contract-goal-foot, #app .demo-dashboard-meta, #app .demo-dashboard-value,
-  #app .demo-bar-pct, #app .demo-mini .note, #app .census-asof {
+  #app .demo-mini .note, #app .census-asof {
     font-size: 12px;
   }
   #app .badge { font-size: 11.5px; }
@@ -2086,7 +2045,6 @@ button, input, select, textarea { font-family: var(--font-ui); }
  *                      'number' | 'currency' | 'percent' | 'text' (UI hint only — DB
  *                      column names are not changed).
  *   SCOPE_MAP          camelCase scope key -> DB column name. Do NOT change column names.
- *   NARRATIVE          Prompt, suggested topics, and word range for the narrative tab.
  *   ANNUAL_GOALS       Label/target/unit metadata consumed by annualGoals().
  *   AGENCY_DEFAULTS    Fallback agency display values when App.program lacks them.
  *   AUTOSAVE_DEBOUNCE_MS  Debounce window for autosave triggers.
@@ -2133,11 +2091,6 @@ const CONFIG = {
   // written literally in four different places, so the dashboard and the
   // quarterly detail page could disagree if it ever changed.
   BED_CAPACITY: 20,
-
-  // Contract benchmark for the permanent-housing exit rate, shown next to the
-  // headline metric so the number can be read as pass/fail rather than as a
-  // bare percentage. Source: ANNUAL_GOALS phExitsAnnual description.
-  PH_RATE_TARGET: 30,
 
   // Annual permanent housing placement goal. A fixed number: it does not move
   // with enrollment. The 30% rate above is reported separately.
@@ -2225,8 +2178,7 @@ const CONFIG = {
       'Other',
       'Unknown'
     ],
-    languageKeys: ['English','Spanish','Russian','Farsi','Other'],
-    genderKeys: ['male','female','nb','unk']
+    languageKeys: ['English','Spanish','Russian','Farsi','Other']
   },
 
   SCOPE_ROWS: [
@@ -2258,20 +2210,6 @@ const CONFIG = {
     incomeIncrease:'income_increase', incomeMaintained:'income_maintained', satSatisfied:'satisfaction_satisfied',
     satTotal:'satisfaction_total', exitsTemp:'exits_temp_housing', exitsInstitutional:'exits_institutional',
     exitsHomeless:'exits_returned_homeless', exitsUnknown:'exits_unknown'
-  },
-
-  NARRATIVE: {
-    prompt: 'Please provide a detailed narrative summary of program operations, participant trends, notable accomplishments, challenges, housing outcomes, and other relevant updates during the reporting period.',
-    suggestedTopics: [
-      'Participant trends',
-      'Housing placement progress',
-      'Operational successes/challenges',
-      'Partnerships/collaboration',
-      'Emerging service needs',
-      'Lessons learned'
-    ],
-    minWords: 500,
-    maxWords: 700
   },
 
   ANNUAL_GOALS: [
@@ -2497,7 +2435,6 @@ const App = {
   contractPeriod: null,     // the active period object
   contractPeriods: [],      // every period for this program, oldest first
   currentQuarter: 'Q1',
-  dashboardScope: 'quarter',
   view: 'dashboard',
   data: {
     reports: {},
@@ -2527,7 +2464,6 @@ const App = {
   ageBands: CONFIG.DEMOGRAPHICS.ageBands,
   ethnicityKeys: CONFIG.DEMOGRAPHICS.ethnicityKeys,
   languageKeys: CONFIG.DEMOGRAPHICS.languageKeys,
-  genderKeys: CONFIG.DEMOGRAPHICS.genderKeys,
   scopeMap: CONFIG.SCOPE_MAP,
 
   lastSavedAt: null,
@@ -2871,11 +2807,6 @@ const App = {
   programHas(feature) { return this.program?.[feature] === true; },
 
   isAdmin() { return this.profile?.role === 'city_admin' || this.profile?.access_type === 'city_admin'; },
-  canEdit() {
-    if (this.isAdmin()) return false;
-    const status = this.bundleStatus(this.currentQuarter);
-    return ['incomplete','draft','revision_requested','returned'].includes(status);
-  },
 
   // v3 role helpers — keep in one place so UI gating is consistent.
   // Checks BOTH access_type and role fields so a user with either set correctly passes.
@@ -3242,7 +3173,6 @@ const App = {
 
   setQuarter(q) {
     this.currentQuarter = q;
-    this.dashboardScope = 'quarter';
     this.renderDeadlineChip();
     if (this.view === 'admin-review') this.showView('quarter');
     else this.showView(this.view);
@@ -3867,38 +3797,6 @@ const App = {
 
 
 
-  // 4-point sparkline. Single series, so no legend (the label names it); line in
-  // the de-emphasis gray with the current quarter in the accent, per the stat
-  // tile contract. Null quarters break the line rather than being drawn as zero.
-  sparkline(points, opts={}) {
-    const vals = points.map(p => p.value);
-    const real = vals.filter(v => v != null);
-    if (real.length < 2) return '';
-    const W = opts.width || 68, H = opts.height || 24, PAD = 4;
-    const min = Math.min(...real), max = Math.max(...real);
-    const span = (max - min) || 1;
-    const x = i => PAD + (i / Math.max(1, points.length - 1)) * (W - PAD * 2);
-    const y = v => H - PAD - ((v - min) / span) * (H - PAD * 2);
-
-    // Break the path at gaps instead of interpolating across a quarter with no data.
-    let d = '', pen = false;
-    points.forEach((p, i) => {
-      if (p.value == null) { pen = false; return; }
-      d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)} `;
-      pen = true;
-    });
-    const lastIdx = points.map(p => p.value).reduce((acc, v, i) => v != null ? i : acc, -1);
-    const dot = lastIdx >= 0
-      ? `<circle cx="${x(lastIdx).toFixed(1)}" cy="${y(points[lastIdx].value).toFixed(1)}" r="4" fill="var(--navy)" stroke="var(--white)" stroke-width="2"/>`
-      : '';
-    // Native <title> per point gives a hover readout without any JS.
-    const hits = points.map((p, i) => p.value == null ? '' :
-      `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="7" fill="transparent"><title>${this.escape(p.label)}: ${this.escape(String(p.display ?? p.value))}</title></circle>`).join('');
-    return `<svg class="spark" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true" focusable="false">
-      <path d="${d.trim()}" fill="none" stroke="var(--gray-400)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      ${dot}${hits}</svg>`;
-  },
-
 
   /* Early warning indicators. Neither is in the contract, so neither is
      scored pass/fail — tone comes from the benchmark table, which leaves
@@ -3954,63 +3852,6 @@ const App = {
       </div></div>`).join('')}</div>`;
   },
 
-  /* Everything that is reference rather than action, in one collapsed place.
-     Previously the daily work queue was buried in here while year-to-date
-     demographics held a third of the visible page — this inverts that. */
-  renderProgramDetailDrawer(q=this.currentQuarter) {
-    return `<details class="ops-drawer" style="margin-top:22px;">
-      <summary class="ops-drawer-summary">Program detail — outcomes, demographics, goals &amp; audit</summary>
-      <div class="ops-drawer-body">
-        ${this.renderOutcomeSummary(q)}
-        <h2 class="section-label" style="margin-top:18px;">Participant Demographics — Year to Date</h2>
-        ${this.renderParticipantDemographics(q)}
-        <h2 class="section-label" style="margin-top:18px;">Submission &amp; Data Quality</h2>
-        <div class="content-grid">
-          <div>${this.renderReadinessPanel(q)}</div>
-          <div>${this.renderDataCheckPanel(q)}${this.renderGoalProgress(q)}${this.renderActivityLog(q)}</div>
-        </div>
-      </div>
-    </details>`;
-  },
-
-
-  participantDemographicsYtd(q=this.currentQuarter) {
-    const r = this.data.reports[q] || {};
-    const age = this.ageBands.map(band => ({ label: band, count: this.sumDemoRow(this.calcAgeGenderYtd(q, band)) }));
-    const eth = this.ethnicityKeys.map(k => ({ label: k, count: Number(this.calcSimpleDemoYtd(q,'demographics_ethnicity', k, r.demographics_ethnicity?.[k] || 0) || 0) }));
-    const lang = this.languageKeys.map(k => ({ label: k, count: Number(this.calcSimpleDemoYtd(q,'demographics_language', k, r.demographics_language?.[k] || 0) || 0) }));
-    return { age, eth, lang };
-  },
-
-  renderDemoBarGroup(title, rows, accentVar, opts={}) {
-    const total = rows.reduce((a,b)=>a+b.count,0);
-    let list = rows.filter(r=>r.count>0);
-    // Age bands stay in their natural smallest-to-largest order; other
-    // dimensions are ranked by count (largest group first) and capped to
-    // the top 5 to keep the card compact.
-    list = opts.preserveOrder ? list : list.sort((a,b)=>b.count-a.count).slice(0,5);
-    if (!list.length) return `<div><div class="demo-group-title">${this.escape(title)}</div><p class="field-hint">No data recorded yet.</p></div>`;
-    const rowsHtml = list.map(r => {
-      const pct = total ? Math.round((r.count/total)*100) : 0;
-      return `<div class="demo-bar-row">
-        <span class="demo-bar-label">${this.escape(r.label)}</span>
-        <div class="demo-bar-track"><div class="demo-bar-fill" style="width:${pct}%;background:${accentVar};"></div></div>
-        <span class="demo-bar-pct">${r.count} · ${pct}%</span>
-      </div>`;
-    }).join('');
-    return `<div><div class="demo-group-title">${this.escape(title)}</div>${rowsHtml}</div>`;
-  },
-
-  renderParticipantDemographics(q=this.currentQuarter) {
-    const d = this.participantDemographicsYtd(q);
-    return `<div class="card"><div class="card-body">
-      <div class="demo-summary-grid">
-        ${this.renderDemoBarGroup('Age', d.age, 'var(--navy)', {preserveOrder:true})}
-        ${this.renderDemoBarGroup('Race / Ethnicity', d.eth, 'var(--gold)')}
-        ${this.renderDemoBarGroup('Primary Language', d.lang, 'var(--green)')}
-      </div>
-    </div></div>`;
-  },
 
   renderQuarterContext(q) {
     // Status, Due date, YTD persons served, and Occupancy are all repeated
@@ -4794,34 +4635,6 @@ const App = {
     document.getElementById('au-active').value = String(u.active !== false);
   },
 
-  async saveApprovedUser() {
-    const email = document.getElementById('au-email').value.trim().toLowerCase();
-    const full_name = document.getElementById('au-name').value.trim();
-    const organization = document.getElementById('au-org').value.trim() || this.agencyName();
-    const selectedGroup = document.getElementById('au-access').value;
-    const active = document.getElementById('au-active').value === 'true';
-    if (!email || !full_name) { document.getElementById('au-msg').textContent = 'Email and name are required.'; return; }
-
-    const existing = this.data.approvedUsers.find(x => String(x.email||'').toLowerCase() === email);
-    const isCity = selectedGroup === 'city_admin';
-    // For agency users, preserve the existing underlying programmatic access
-    // role so changing Management/Support never changes their current program
-    // permissions. New agency users use the portal's standard reporter role.
-    const isManagement = selectedGroup === 'agency_management';
-    const isFiscal = selectedGroup === 'agency_fiscal';
-    // agency_group is the authoritative distinction. Preserve the existing
-    // underlying agency role so existing read policies continue to work; the
-    // app gate plus the database write-guard below prevent Agency-Fiscal from
-    // editing program-management/reporting records.
-    const access_type = isCity ? 'city_admin' : (isManagement ? 'agency_reporter' : ((existing?.access_type && existing.access_type !== 'city_admin') ? existing.access_type : 'agency_reporter'));
-    const role = isCity ? 'city_admin' : (isManagement ? 'reporter' : ((existing?.role && existing.role !== 'city_admin') ? existing.role : 'reporter'));
-    const program_id = isCity ? null : this.program.id;
-    const agency_group = isCity ? null : (isFiscal ? 'fiscal' : (isManagement ? 'management' : 'support'));
-    const { error } = await this.sb.from('approved_users').upsert({ email, full_name, organization, access_type, role, active, program_id, agency_group });
-    if (error) document.getElementById('au-msg').textContent = /agency_group/i.test(error.message||'') ? 'Fiscal access isn’t set up yet. Contact the portal administrator.' : error.message;
-    else { document.getElementById('au-msg').textContent = 'Saved.'; await this.loadAll(); this.renderAccessManagement(); }
-  },
-
   openForm(type) {
     // Role gate: editors+ for write actions; viewers can only see read-only view.
     if (!this.canEditQuarter() && !this.isAdmin()) {
@@ -5061,37 +4874,6 @@ const App = {
     return notes[key] || fallback || 'Calculated from client-level source records.';
   },
 
-  updateNarrativeWordCount() {
-    const el = document.getElementById('qr-narrative-text');
-    const out = document.getElementById('narrative-word-count');
-    const fill = document.getElementById('narrative-gauge-fill');
-    if (!el || !out) return;
-    const N = CONFIG.NARRATIVE;
-    const words = this.wordCount(el.value);
-    let color = 'amber', label = `${words} word${words===1?'':'s'}`;
-    let pct = 0;
-    if (words >= N.minWords && words <= N.maxWords) {
-      color = 'green';
-      pct = 100;
-      label = `${words} words ✓`;
-    } else if (words > N.maxWords) {
-      color = 'red';
-      pct = 100;
-      label = `${words} words · over suggested`;
-    } else {
-      color = 'amber';
-      pct = Math.min(100, Math.round((words / N.minWords) * 100));
-      label = `${words} word${words===1?'':'s'} · need ${Math.max(0, N.minWords - words)} more`;
-    }
-    out.className = 'word-count-text ' + color;
-    out.textContent = label;
-    if (fill) {
-      fill.className = 'word-gauge-fill ' + color;
-      fill.style.width = pct + '%';
-      fill.parentElement?.setAttribute('aria-valuenow', String(words));
-    }
-  },
-
   wordCount(text='') {
     return String(text).trim().split(/\s+/).filter(Boolean).length;
   },
@@ -5106,7 +4888,7 @@ const App = {
 
   bindQuarterlyInputs() {
     document.querySelectorAll('#modal-quarterly input, #modal-quarterly textarea, #modal-quarterly select').forEach(el => {
-      el.addEventListener('input', () => { this.markDirty('quarterly'); this.recalculateLiveForm(); if (el.id === 'qr-narrative-text') this.updateNarrativeWordCount(); });
+      el.addEventListener('input', () => { this.markDirty('quarterly'); this.recalculateLiveForm(); });
       el.addEventListener('blur', () => { this.validateField(el); this.autosave('quarterly'); });
     });
   },
@@ -9323,7 +9105,6 @@ const App = {
    edit they did not want.
    ============================================================ */
 (function(){
-  App._narrativeUndo = {};
 
 
 })();
@@ -9741,16 +9522,6 @@ const App = {
     this._fiscalDirty=false; await this.loadFiscalData(this.fiscalBudgetYear); if(!silent){this.toast('Fiscal draft saved.');this.renderFiscal();} return true;
   };
 
-  App.uploadFiscalDocument = async function(){
-    if(!this.fiscalCanEditMonth()){ this.toast('This fiscal month is not editable.',{error:true}); return; }
-    const input=document.getElementById('fiscal-doc-file'), type=document.getElementById('fiscal-doc-type')?.value||'Other Backup', file=input?.files?.[0]; if(!file){this.toast('Choose a file to upload.',{error:true});return;}
-    const allowed=['application/pdf','text/csv','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/vnd.ms-excel']; if(!(allowed.includes(file.type)||/\.(pdf|csv|xlsx|xls)$/i.test(file.name))){this.toast('Only PDF, XLSX, XLS, and CSV files are allowed.',{error:true});return;} if(file.size>20*1024*1024){this.toast('File is too large. Keep uploads under 20 MB.',{error:true});return;}
-    const safe=file.name.replace(/[^a-zA-Z0-9._-]+/g,'_'), month=this.resolveFiscalMonth(), path=`${this.program.id}/${this.fiscalBudgetYear}/${month}/${Date.now()}_${safe}`;
-    const up=await this.sb.storage.from(STORAGE_BUCKET).upload(path,file,{upsert:false,contentType:file.type||undefined}); if(up.error){this.toast('Upload failed: '+up.error.message,{error:true});return;}
-    const row={program_id:this.program.id,fiscal_year:this.fiscalBudgetYear,invoice_month:month,doc_type:type,file_name:file.name,file_size:file.size,mime_type:file.type||'',storage_path:path,uploaded_by:this.user?.email||'',uploaded_at:new Date().toISOString()};
-    const {error}=await this.sb.from('holloway_fiscal_documents').insert(row); if(error){await this.sb.storage.from(STORAGE_BUCKET).remove([path]);this.toast('File upload metadata failed: '+error.message,{error:true});return;}
-    await this.loadFiscalData(this.fiscalBudgetYear); this.toast('Fiscal documentation uploaded.'); this.renderFiscal();
-  };
   App.openFiscalDocument = async function(id){ const doc=(this.fiscal.documents||[]).find(d=>String(d.id)===String(id)); if(!doc)return; const {data,error}=await this.sb.storage.from(STORAGE_BUCKET).createSignedUrl(doc.storage_path,3600); if(error){this.toast('Could not open file: '+error.message,{error:true});return;} window.open(data.signedUrl,'_blank'); };
   App.deleteFiscalDocument = function(id){ const doc=(this.fiscal.documents||[]).find(d=>String(d.id)===String(id)); if(!doc)return; this.confirm(`Delete ${doc.file_name}? This cannot be undone.`,async()=>{ const st=await this.sb.storage.from(STORAGE_BUCKET).remove([doc.storage_path]); if(st.error){this.toast('File delete failed: '+st.error.message,{error:true});return;} const {error}=await this.sb.from('holloway_fiscal_documents').delete().eq('id',doc.id); if(error){this.toast('Document metadata delete failed: '+error.message,{error:true});return;} await this.loadFiscalData(this.fiscalBudgetYear);this.toast('Fiscal document deleted.');this.renderFiscal(); }); };
 
@@ -10070,7 +9841,6 @@ const App = {
     Object.entries(metaMap).forEach(([id,key])=>el.querySelector('#'+id)?.addEventListener('input',e=>{const meta=this.ensureFiscalDraftMeta();meta[key]=e.target.value;this._fiscalDirty=true;this.refreshFiscalLive();}));
     el.querySelector('#btn-fiscal-save')?.addEventListener('click',()=>this.saveFiscalDraft());
     el.querySelector('#btn-fiscal-export')?.addEventListener('click',()=>this.exportFiscalReport());
-    el.querySelector('#btn-fiscal-upload')?.addEventListener('click',()=>this.uploadFiscalDocument());
     el.querySelectorAll('[data-fiscal-open-doc]').forEach(b=>b.addEventListener('click',()=>this.openFiscalDocument(b.dataset.fiscalOpenDoc)));
     el.querySelectorAll('[data-fiscal-delete-doc]').forEach(b=>b.addEventListener('click',()=>this.deleteFiscalDocument(b.dataset.fiscalDeleteDoc)));
     el.querySelector('#btn-fiscal-print')?.addEventListener('click',()=>this.printFiscalInvoice());
@@ -10229,7 +9999,7 @@ const App = {
   };
 
   App.renderYtdContractGoals = function(q=this.currentQuarter){
-    const p=DashboardYTD.performance(this), s=this.reportScope(q), r=this.data.reports[q]||{};
+    const p=DashboardYTD.performance(this), s=this.reportScope(q);
     const servicesActual=Number(s.suppServicesEngaged||0), servicesTarget=Math.max(1,Number(s.residentsServed||s.activeResidents||0));
     const incomeActual=Number(s.incomeIncrease||0)+Number(s.incomeMaintained||0), incomeTarget=Math.max(1,Number(s.residentsServed||s.activeResidents||0));
     const goals=[
@@ -11025,7 +10795,6 @@ const App = {
     this.ensureReferralModal();
     const r = (this.data.referrals || []).find(x => x.id === id);
     if (!r) return;
-    this._currentReferral = id;
     const atts = this.referralAttachmentsFor(id);
     const notes = this.referralNotesFor(id);
     const row = (label, value) => `<div class="field-group"><label class="field-label">${esc(label)}</label>
@@ -13876,7 +13645,7 @@ const App = {
     if (!this.data) this.data = {};
     this.data.ffsInvoices = [];
     const pid = this.program?.id;
-    if (!pid || !this.programHas('has_ffs_invoice') || this.isAgencyFiscal?.()) return;
+    if (!pid || !this.programHas('has_ffs_invoice')) return;   // fiscal staff bill from this page too
     const { data, error } = await this.sb.from('holloway_ffs_invoices')
       .select('*').eq('program_id', pid).order('invoice_month', { ascending:false });
     if (error) { console.warn('bed night invoices unavailable', error); return; }
@@ -13964,7 +13733,8 @@ const App = {
     const status = inv?.status || 'draft';
     const badge = FFS_STATUS[status] || FFS_STATUS.draft;
     const locked = this.ffsLocked(inv);
-    const canEdit = !locked && (this.canEditQuarter?.() || this.isAdmin());
+    // Fiscal staff certify this invoice as well as management and support.
+    const canEdit = !locked && (this.canEditQuarter?.() || this.isAgencyFiscal?.() || this.isAdmin());
 
     const ytd = (this.data.ffsInvoices || [])
       .filter(i => i.fiscal_year === (inv?.fiscal_year || this.fiscalYear)
@@ -14499,11 +14269,6 @@ const App = {
     const restore = () => { document.title = original; window.removeEventListener('afterprint', restore); };
     window.addEventListener('afterprint', restore);
     setTimeout(restore, 60000);   // some browsers never fire afterprint
-  };
-
-  App.printFileLabel = function(kind, period){
-    const program = this.programName().replace(/\s+/g, ' ').trim();
-    return `${program} — ${kind}${period ? ' — ' + period : ''}`;
   };
 
   const previousPrintReport = App.printReport;
@@ -16127,7 +15892,7 @@ const App = {
     // ------------------------------------------------- live refresh
     App.bmRefreshLive = function(lineCode){
       const el=document.getElementById('view-fiscal'); if(!el||!this.bmDraft) return;
-      const rows=this.bmDraftRows(), sum=(rs,k)=>rs.reduce((s,r)=>s+Number(r[k]||0),0);
+      const rows=this.bmDraftRows();
       if(lineCode){ const c=el.querySelector(`[data-bm-revised="${CSS.escape(lineCode)}"]`); if(c) c.innerHTML=this.bmMoney(this.bmRevised(lineCode),{dashZero:true});
         const tr=c?.closest('tr'); if(tr) tr.classList.toggle('bm-changed', Math.round(Number(this.bmDraft.lines[lineCode]?.change||0))!==0); }
       this.bmRefreshTotals(rows);
@@ -18943,7 +18708,6 @@ const App = {
     if (!this.isShelterProgram()) return;
     const body = document.getElementById('client-body');
     if (!body) return;
-    const c = id ? (this.data.clients || []).find(x => x.id === id) || {} : {};
 
     // Room assignment follows the bed, so it is no longer typed.
     const room = document.getElementById('cf-room-number');
@@ -22278,10 +22042,7 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     const narrCard = el?.querySelector('#mr-narrative')?.closest('.card');
     if (!el || el.querySelector('#mq-outcomes')) return out;
     const month = this.monthlyMonth(); if (!month) return out;
-    const r = this.monthlyReport(month);
     const { items: it, frozen } = this.monthlyItemsFor(month);
-    const locked = this.monthlyIsLocked(r);
-    const canEdit = !locked && (this.canEditQuarter?.() || this.isAdmin());
     const basis = frozen
       ? `Frozen when the report was submitted (${esc(this.formatDate(this.dateOnly(it.computed_at)))}).`
       : 'Counted live from participant records; saved with the report.';
@@ -22339,7 +22100,6 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
   App.monthlyPrintHtml = function(month = this.monthlyMonth()){
     const html = basePrint.call(this, month);
     if (!monthlyOnly()) return html;
-    const r = this.monthlyReport(month);
     const { items: it } = this.monthlyItemsFor(month);
     const block = `
       <div class="print-section"><h2>Persons Served and Housing Outcomes</h2>
@@ -22902,7 +22662,7 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
 
   /* --------------------------------------------------------------- tiles */
   const tilesHtml = () => {
-    const d = dash(), today = App.localDate(), end = rangeEnd(), p = period();
+    const d = dash(), end = rangeEnd(), p = period();
     const beds = App.bedsFor().filter(b => b.active !== false);
     const free = beds.filter(b => App.bedStatus(b) === 'vacant_available');
     const freeRes = free.filter(b => b.designation === 'reserved').length, freeFfs = free.length - freeRes;
@@ -23212,6 +22972,189 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
       r.agency_updates = on;
       state.textContent = on ? 'Updates are on.' : 'Updates are off for this referral.';
     });
+  };
+})();
+
+(function(){
+  /* ==========================================================================
+     West Hollywood affiliation form, one on file per enrolled client
+     (Holloway and Glendale). Uploaded from the client record or from the list
+     under the caseload. City admins see that a form is on file and its date,
+     but not the file, because the form carries the client's name.
+
+     Needs migration weho_affiliation_forms. Without it this stays hidden.
+     ========================================================================== */
+  const esc = s => App.escape(s ?? '');
+  const BUCKET = 'holloway-affiliation-forms';
+  const TYPES = { pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', heic:'image/heic',
+    doc:'application/msword', docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+
+  App.loadAffiliationForms = async function(){
+    this.data.affiliationForms = null;
+    const pid = this.program?.id;
+    if (!pid || this.isAgencyFiscal?.()) return;
+    const { data, error } = await this.sb.from('holloway_affiliation_forms').select('*').eq('program_id', pid)
+      .order('form_date', { ascending:false }).order('created_at', { ascending:false });
+    if (error) { console.warn('affiliation forms unavailable', error); return; }
+    if (this.program?.id === pid) this.data.affiliationForms = data || [];
+  };
+  const previousLoadAllForAffiliation = App.loadAll;
+  App.loadAll = async function(){
+    const r = await previousLoadAllForAffiliation.apply(this, arguments);
+    if (!this.data) this.data = {};
+    await this.loadAffiliationForms();
+    return r;
+  };
+  App.affiliationFormFor = function(clientId){ return (this.data.affiliationForms || []).find(f => f.client_id === clientId) || null; };
+
+  const canManage = () => !App.isAdmin() && !App.isAgencyFiscal?.();
+  const idOf = c => App.clientDisplayId(c);
+
+  // ---- Upload form, shared by the record and the list --------------------
+  const uploadHtml = (c, replacing) => `<div class="form-section" data-aff-form style="border:1px solid var(--border,#ddd);border-radius:8px;padding:14px;margin:12px 0">
+      <div class="form-section-title">${replacing ? 'Replace' : 'Upload'} affiliation form · ${esc(idOf(c))} ${esc(App.clientName(c) || '')}</div>
+      <div class="client-form-grid">
+        <div class="field-group"><label class="field-label required" for="aff-date">Date on form</label>
+          <input type="date" class="field-input" id="aff-date" max="${esc(App.localDate())}"></div>
+        <div class="field-group"><label class="field-label required" for="aff-file">Form</label>
+          <input type="file" class="field-input" id="aff-file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.heic">
+          <div class="field-hint">PDF, Word or a photo. 20 MB max.</div></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <button type="button" class="btn btn-primary" id="aff-save">Save form</button>
+        <button type="button" class="btn btn-ghost" id="aff-cancel">Cancel</button>
+        <span class="field-hint" id="aff-msg" role="status"></span></div>
+    </div>`;
+
+  const openUpload = (host, c, done) => {
+    document.querySelectorAll('[data-aff-form]').forEach(x => x.remove());
+    host.insertAdjacentHTML('beforeend', uploadHtml(c, !!App.affiliationFormFor(c.id)));
+    const box = host.querySelector('[data-aff-form]');
+    box.querySelector('#aff-cancel').addEventListener('click', () => box.remove());
+    box.querySelector('#aff-save').addEventListener('click', () => App.saveAffiliationForm(c, box, done));
+    box.style.scrollMarginTop = '90px';
+    box.scrollIntoView({ behavior:'smooth', block:'nearest' });
+    box.querySelector('#aff-date').focus({ preventScroll:true });
+  };
+
+  App.saveAffiliationForm = async function(c, box, done){
+    const msg = t => { box.querySelector('#aff-msg').textContent = t; };
+    const date = box.querySelector('#aff-date').value, file = box.querySelector('#aff-file').files?.[0];
+    if (!date) return msg('Enter the date on the form.');
+    if (date > this.localDate()) return msg('The date cannot be in the future.');
+    if (!file) return msg('Choose the form to upload.');
+    if (file.size > 20 * 1024 * 1024) return msg('That file is over 20 MB.');
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (!TYPES[ext]) return msg('Use a PDF, Word, JPG, PNG or HEIC file.');
+
+    const btn = box.querySelector('#aff-save'); btn.disabled = true;
+    const pid = this.program.id, old = (this.data.affiliationForms || []).filter(f => f.client_id === c.id);
+    // The stored name leaves out the original file name, which often has the client's name.
+    const path = `${pid}/${String(c.id).replace(/[^\w.\-]+/g, '_')}/${crypto.randomUUID ? crypto.randomUUID() : Date.now()}.${ext}`;
+    msg('Uploading…');
+    const up = await this.sb.storage.from(BUCKET).upload(path, file, { upsert:false, contentType:TYPES[ext] });
+    if (up.error) { btn.disabled = false; return msg('Upload failed: ' + up.error.message); }
+    const { error } = await this.sb.from('holloway_affiliation_forms')
+      .insert({ program_id:pid, client_id:c.id, form_date:date, storage_path:path });
+    if (error) {
+      await this.sb.storage.from(BUCKET).remove([path]);
+      btn.disabled = false; return msg('Could not save the form: ' + error.message);
+    }
+    for (const f of old) await this.deleteAffiliationForm(f);   // the new form replaces the old one
+    await this.loadAffiliationForms();
+    this.toast('Affiliation form saved.');
+    done();
+  };
+
+  // Remove the record first, so a failure never leaves a record without its file.
+  App.deleteAffiliationForm = async function(f){
+    const { data, error } = await this.sb.from('holloway_affiliation_forms').delete().eq('id', f.id).select('id');
+    if (error || !data?.length) return error || { message:'You do not have access to remove this form.' };
+    const gone = await this.sb.storage.from(BUCKET).remove([f.storage_path]);
+    if (gone.error) console.warn('affiliation file not removed', gone.error);
+    return null;
+  };
+
+  App.openAffiliationForm = async function(id){
+    const f = (this.data.affiliationForms || []).find(x => x.id === id);
+    if (!f) return;
+    const { data, error } = await this.sb.storage.from(BUCKET).createSignedUrl(f.storage_path, 600);
+    if (error) { this.toast('Could not open the form: ' + error.message, { error:true }); return; }
+    window.open(data.signedUrl, '_blank', 'noopener');
+  };
+
+  const statusBadge = f => f ? `<span class="badge badge-green">On file</span> <span class="field-hint">dated ${App.formatDate(App.dateOnly(f.form_date))}</span>`
+                             : '<span class="badge badge-amber">Not on file</span>';
+
+  // ---- Client record -----------------------------------------------------
+  const drawSection = (sec, c) => {
+    const f = App.affiliationFormFor(c.id), manage = canManage(), label = esc(idOf(c));
+    sec.innerHTML = `<div class="form-section-title">West Hollywood Affiliation Form</div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${statusBadge(f)}
+        ${manage && f ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-open>Open form</button>` : ''}
+        ${manage ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-upload aria-label="${f ? 'Replace' : 'Upload'} affiliation form for ${label}">${f ? 'Replace form' : 'Upload form'}</button>` : ''}
+        ${manage && f ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-remove>Remove</button>` : ''}</div>`;
+    const redraw = () => { if (sec.isConnected) drawSection(sec, c); if (App.view === 'clients') drawCard(); };
+    sec.querySelector('[data-aff-open]')?.addEventListener('click', () => App.openAffiliationForm(f.id));
+    sec.querySelector('[data-aff-upload]')?.addEventListener('click', () => openUpload(sec, c, redraw));
+    sec.querySelector('[data-aff-remove]')?.addEventListener('click', () => App.confirm(`Remove the affiliation form for ${idOf(c)}? This cannot be undone.`, async () => {
+      const err = await App.deleteAffiliationForm(f);
+      if (err) { App.toast('Could not remove the form: ' + err.message, { error:true }); return; }
+      await App.loadAffiliationForms(); App.toast('Affiliation form removed.'); redraw();
+    }));
+  };
+
+  const previousOpenClientFormForAffiliation = App.openClientForm;
+  App.openClientForm = function(id = null){
+    const r = previousOpenClientFormForAffiliation.apply(this, arguments);
+    const body = document.getElementById('client-body');
+    if (!body || !this.data.affiliationForms || this.isAgencyFiscal?.()) return r;
+    body.querySelector('#cf-affiliation-section')?.remove();
+    const sec = document.createElement('div');
+    sec.className = 'form-section'; sec.id = 'cf-affiliation-section';
+    const c = id ? (this.data.clients || []).find(x => x.id === id) : null;
+    if (c) drawSection(sec, c);
+    else sec.innerHTML = '<div class="form-section-title">West Hollywood Affiliation Form</div><div class="field-hint">Save the client first, then open the record to upload the form.</div>';
+    const before = [...body.querySelectorAll('.form-section')]
+      .find(s => (s.querySelector('.form-section-title')?.textContent || '').trim() === 'Housing & Case Management');
+    if (before) before.insertAdjacentElement('beforebegin', sec); else body.appendChild(sec);
+    return r;
+  };
+
+  // ---- List under the caseload -------------------------------------------
+  function drawCard(){
+    const el = document.getElementById('view-clients');
+    if (!el) return;
+    el.querySelector('#affiliation-card')?.remove();
+    if (!App.data.affiliationForms || App.isAgencyFiscal?.()) return;
+    const admin = App.isAdmin(), manage = canManage();
+    const active = (App.data.clients || []).filter(c => App.clientStatus(c) !== 'Exited');
+    const missing = active.filter(c => !App.affiliationFormFor(c.id));
+    const list = [...missing, ...active.filter(c => App.affiliationFormFor(c.id))];
+    const card = document.createElement('div');
+    card.className = 'card'; card.id = 'affiliation-card'; card.style.cssText = 'margin:18px 0 0;padding:16px 20px';
+    card.innerHTML = `<h2 class="page-title" style="font-size:1.1rem;margin:0">West Hollywood Affiliation Forms</h2>
+      <div class="page-subtitle" style="margin-bottom:10px">${active.length - missing.length} of ${active.length} active clients have a form on file</div>
+      <div data-aff-host></div>
+      <div class="client-table-wrap"><table class="client-table"><thead><tr><th>Client</th><th>Form</th>${manage ? '<th>Actions</th>' : ''}</tr></thead>
+      <tbody>${list.map(c => { const f = App.affiliationFormFor(c.id); return `<tr>
+        <td><strong>${esc(idOf(c))}</strong>${admin ? '' : ` <span class="field-hint">${esc(App.clientName(c) || '')}</span>`}</td>
+        <td>${statusBadge(f)}</td>
+        ${manage ? `<td>${f ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-open="${esc(f.id)}" aria-label="Open affiliation form for ${esc(idOf(c))}">Open form</button>`
+          : `<button type="button" class="btn btn-ghost btn-sm" data-aff-upload="${esc(c.id)}" aria-label="Upload affiliation form for ${esc(idOf(c))}">Upload form</button>`}</td>` : ''}</tr>`; }).join('')
+        || `<tr><td colspan="${manage ? 3 : 2}" class="empty-table-state">No active clients.</td></tr>`}</tbody></table></div>`;
+    el.appendChild(card);
+    card.querySelectorAll('[data-aff-open]').forEach(b => b.addEventListener('click', () => App.openAffiliationForm(b.dataset.affOpen)));
+    card.querySelectorAll('[data-aff-upload]').forEach(b => b.addEventListener('click', () => {
+      const c = (App.data.clients || []).find(x => x.id === b.dataset.affUpload);
+      if (c) openUpload(card.querySelector('[data-aff-host]'), c, drawCard);
+    }));
+  }
+  const previousRenderClientsForAffiliation = App.renderClients;
+  App.renderClients = function(){
+    const r = previousRenderClientsForAffiliation.apply(this, arguments);
+    drawCard();
+    return r;
   };
 })();
 
