@@ -10812,6 +10812,17 @@ const App = {
         <div class="field-hint" style="margin-top:8px;">
           Submitted ${this.formatDate(this.dateOnly(r.submitted_at))}${r.status_changed_at?` · last changed ${this.formatDate(this.dateOnly(r.status_changed_at))} by ${esc(r.status_changed_by||'—')}`:''}
         </div>
+        ${r.status === 'Declined' ? `<div style="margin-top:10px;font-size:13px;"><strong>Reason declined:</strong> ${esc(r.decision_reason || 'None recorded')}
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-decline-edit" style="margin-left:8px;">${r.decision_reason ? 'Edit' : 'Add reason'}</button></div>` : ''}
+        <div id="referral-decline-box" style="display:none;margin-top:12px;">
+          <label class="field-label required" for="referral-decline-reason">Reason for declining</label>
+          <textarea id="referral-decline-reason" class="field-textarea" placeholder="Why the program could not accept this referral">${esc(r.decision_reason || '')}</textarea>
+          <div class="field-hint">Seen by program and City staff. It is not emailed to the referring agency.</div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px;">
+            <button type="button" class="btn btn-gold btn-sm" id="btn-decline-save">${r.status === 'Declined' ? 'Save reason' : 'Decline referral'}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-decline-cancel">Cancel</button>
+            <span class="field-hint" id="referral-decline-msg" role="alert" style="color:#B3261E;"></span></div>
+        </div>
       </div>
 
       <div class="form-section"><div class="form-section-title">Referring Agency and Case Manager</div>
@@ -10823,7 +10834,7 @@ const App = {
       <div class="form-section"><div class="form-section-title">Community Member</div>
         <div class="client-form-grid">
           ${row('Name', r.community_member_name)}${row('Date of Birth', this.formatDate(this.dateOnly(r.date_of_birth)))}
-          ${row('Contact Information', r.member_contact_info)}
+          ${row('Contact Information', r.member_contact_info)}${row('HMIS ID', r.hmis_id)}
         </div></div>
 
       <div class="form-section"><div class="form-section-title">Eligibility Criteria</div>
@@ -10855,6 +10866,18 @@ const App = {
     const body = document.getElementById('referral-detail-body');
     body.querySelectorAll('[data-ref-status]').forEach(b =>
       b.addEventListener('click', () => this.setReferralStatus(id, b.dataset.refStatus)));
+    const declineBox = body.querySelector('#referral-decline-box');
+    body.querySelector('#btn-decline-edit')?.addEventListener('click', () => this.setReferralStatus(id, 'Declined'));
+    body.querySelector('#btn-decline-cancel')?.addEventListener('click', () => { declineBox.style.display = 'none'; });
+    body.querySelector('#btn-decline-save')?.addEventListener('click', () => {
+      const reason = body.querySelector('#referral-decline-reason').value.trim();
+      if (!reason) {
+        body.querySelector('#referral-decline-msg').textContent = 'Enter a reason to decline this referral.';
+        body.querySelector('#referral-decline-reason').focus();
+        return;
+      }
+      this.setReferralStatus(id, 'Declined', reason);
+    });
     body.querySelectorAll('[data-ref-file]').forEach(b =>
       b.addEventListener('click', () => this.openReferralFile(b.dataset.refFile)));
     body.querySelector('#btn-add-referral-note')?.addEventListener('click', () => this.addReferralNote(id));
@@ -10868,11 +10891,23 @@ const App = {
     window.open(data.signedUrl, '_blank');
   };
 
-  App.setReferralStatus = async function(id, status){
+  App.setReferralStatus = async function(id, status, reason){
     const state = document.getElementById('referral-detail-state');
-    const { error } = await this.sb.from('holloway_referrals').update({
-      status, status_changed_at: new Date().toISOString(), status_changed_by: this.user?.email || null
-    }).eq('id', id);
+    // A decline needs a reason, so the button opens the reason box and nothing
+    // is saved until one is entered.
+    if (status === 'Declined' && !String(reason || '').trim()) {
+      const box = document.getElementById('referral-decline-box');
+      if (box) { box.style.display = ''; document.getElementById('referral-decline-reason')?.focus(); }
+      return;
+    }
+    const now = new Date().toISOString(), by = this.user?.email || null;
+    const current = (this.data.referrals || []).find(x => x.id === id) || {};
+    const patch = current.status === status ? {} : { status, status_changed_at: now, status_changed_by: by };
+    if (status === 'Declined') Object.assign(patch, { decision_reason: String(reason).trim(),
+      decision_at: (current.status === 'Declined' && current.decision_at) || now,
+      decision_by: (current.status === 'Declined' && current.decision_by) || by });
+    if (!Object.keys(patch).length) return;
+    const { error } = await this.sb.from('holloway_referrals').update(patch).eq('id', id);
     if (error){ if (state) state.textContent = 'Could not update status: ' + error.message; return; }
     if (state) state.textContent = 'Status set to ' + status + '.';
     await this.loadAll();
@@ -11966,6 +12001,9 @@ const App = {
             <input type="date" class="field-input" id="logref-dob"></div>
           <div class="field-group"><label class="field-label" for="logref-contact">How to reach them</label>
             <input type="text" class="field-input" id="logref-contact" placeholder="Phone, email, or where they are staying"></div>
+          <div class="field-group"><label class="field-label" for="logref-hmis">HMIS ID (optional)</label>
+            <input type="text" class="field-input" id="logref-hmis" maxlength="40">
+            <div class="field-hint">Leave blank if unknown.</div></div>
           <div class="field-group"><label class="field-label" for="logref-affiliation">West Hollywood affiliation</label>
             <select class="field-select" id="logref-affiliation">
               <option value="">—</option>
@@ -12005,6 +12043,7 @@ const App = {
       community_member_name: name,
       date_of_birth: v('logref-dob'),
       member_contact_info: v('logref-contact'),
+      hmis_id: (v('logref-hmis') || '').toUpperCase() || null,
       requested_gender_category: v('logref-gender'),
       weho_affiliation: v('logref-affiliation'),
       status: 'New',
@@ -12756,14 +12795,17 @@ const App = {
     { id:'ref-contact-opt', key:'member_contact_info', label:'How to reach them' }
   ];
 
+  // Asked on every program's form, never required.
+  const HMIS_FIELD = { id:'ref-hmis', key:'hmis_id', label:'HMIS ID (optional)' };
+
   const DESIGNATIONS = { reserved:'Reserved bed', fee_for_service:'Fee-for-service bed' };
   const GENDERS      = { men:'Man', women:'Woman', non_binary:'Non-binary' };
   const AFFILIATION  = { verified:'Verified', self_attested:'Self-attested',
                          not_affiliated:'Not affiliated', pending:'Not yet established' };
 
   const activeFields = (st) => st.programForm?.requiresCertification
-    ? [...CORE_FIELDS, ...CERT_CONTACT_FIELDS, ...CERT_FIELDS]
-    : [...CORE_FIELDS, ...OPTIONAL_FIELDS];
+    ? [...CORE_FIELDS, ...CERT_CONTACT_FIELDS, HMIS_FIELD, ...CERT_FIELDS]
+    : [...CORE_FIELDS, ...OPTIONAL_FIELDS, HMIS_FIELD];
 
   const requiredFields = (st) => st.programForm?.requiresCertification
     ? [...CORE_FIELDS, ...CERT_CONTACT_FIELDS, ...CERT_FIELDS]
@@ -12882,6 +12924,7 @@ const App = {
       <label class="field-label ${req.includes(f.key)?'required':''}" for="${f.id}">${esc(f.label)}</label>
       <input id="${f.id}" type="${f.type||'text'}" class="field-input" value="${esc(st.values?.[f.key] || '')}">
       ${f.key === 'case_manager_email' ? '<div class="field-hint">Status updates for this referral will be emailed here, showing client initials and a reference number only. Please check the address.</div>' : ''}
+      ${f.key === 'hmis_id' ? '<div class="field-hint">The 9-character ID from LA HMIS, if the person has one. Leave blank if unknown.</div>' : ''}
     </div>`;
 
     const crit = (c) => {
@@ -12936,7 +12979,7 @@ const App = {
       ? `${pick('ref-gender', GENDERS, st.values?.requested_gender_category, 'Client gender', true)}${pick('ref-affiliation', AFFILIATION, st.values?.weho_affiliation, 'West Hollywood affiliation')}`
       : '';
     sections.push(section(String(n++).padStart(2,'0'),'Community Member','Basic information the program needs to identify and reach the person.',
-      `<div class="client-form-grid">${field(CORE_FIELDS[3])}${contactFields.filter(f => f.key !== 'case_manager_phone').map(field).join('')}${intakeFields}</div>`));
+      `<div class="client-form-grid">${field(CORE_FIELDS[3])}${contactFields.filter(f => f.key !== 'case_manager_phone').map(field).join('')}${field(HMIS_FIELD)}${intakeFields}</div>`));
     if (st.criteria?.length) sections.push(section(String(n++).padStart(2,'0'),'Eligibility & Required Documentation','Confirm each requirement and attach the documentation requested by the program.',
       `<div class="referral-criteria">${st.criteria.map(crit).join('')}</div>`));
     if (pf.requiresCertification) sections.push(section(String(n++).padStart(2,'0'),'Referring Agency Certification','Certify that the eligibility requirements above were reviewed and verified before submission.',
@@ -19100,6 +19143,7 @@ const App = {
       r.date_of_birth ? `Born ${this.formatDate(this.dateOnly(r.date_of_birth))}${age != null ? ` (${age})` : ''}` : null,
       r.requested_gender_category ? ({ men:'Man', women:'Woman', non_binary:'Non-binary' }[r.requested_gender_category] || r.requested_gender_category) : null,
       r.member_contact_info ? 'Contact: ' + r.member_contact_info : null,
+      r.hmis_id ? 'HMIS ID: ' + r.hmis_id : null,
       r.weho_affiliation ? 'WeHo affiliation: ' + (AFFILIATION[r.weho_affiliation] || r.weho_affiliation) : 'WeHo affiliation not recorded',
       r.case_manager_name && r.case_manager_name !== r.referring_agency ? 'Case manager: ' + r.case_manager_name : null
     ].filter(Boolean);
@@ -19352,6 +19396,7 @@ const App = {
     this._intakeReferral = { id, affiliation: affiliation || r.weho_affiliation || null };
     const set = (fid, val) => { const el = document.getElementById(fid); if (el && val != null && val !== '') { el.value = val; el.dispatchEvent(new Event('input', { bubbles:true })); el.dispatchEvent(new Event('change', { bubbles:true })); } };
     set('cf-client-name', r.community_member_name);
+    set('cf-hmis-id', r.hmis_id);
     if (r.date_of_birth) set('cf-age', Math.floor((Date.now() - Date.parse(r.date_of_birth)) / 31557600000));
     set('cf-gender', GENDER_TO_HMIS[r.requested_gender_category]);
     const entry = this.localDate();
@@ -19368,7 +19413,7 @@ const App = {
     const title = document.getElementById('client-title');
     if (title) title.textContent = `New Client Intake · from referral`;
     const body = document.getElementById('client-body');
-    body?.insertAdjacentHTML('afterbegin', `<div class="notice navy" id="cf-from-referral"><div>i</div><div>Pre-filled from <strong>${esc(r.community_member_name)}</strong>&rsquo;s referral. Add the HMIS ID${held ? '' : ' and a bed'}, then save.</div></div>`);
+    body?.insertAdjacentHTML('afterbegin', `<div class="notice navy" id="cf-from-referral"><div>i</div><div>Pre-filled from <strong>${esc(r.community_member_name)}</strong>&rsquo;s referral. ${r.hmis_id ? 'Check the HMIS ID' + (held ? '' : ' and add a bed') : 'Add the HMIS ID' + (held ? '' : ' and a bed')}, then save.</div></div>`);
   };
 
   const previousOpenClientForm = App.openClientForm;
@@ -19819,6 +19864,7 @@ const App = {
       received_at: new Date(received + 'T12:00:00').toISOString(),
       referring_agency: v('logref-party'), case_manager_name: v('logref-party'), case_manager_email: v('logref-party-contact'),
       community_member_name: name, date_of_birth: vals.date_of_birth, member_contact_info: v('logref-contact'),
+      hmis_id: (v('logref-hmis') || '').toUpperCase() || null,
       requested_gender_category: v('logref-gender'),
       weho_affiliation: 'verified', weho_affiliation_date: this.localDate(),
       weho_affiliation_method: 'Location mapped inside City limits' + (loc.location_description ? ': ' + loc.location_description : '')
