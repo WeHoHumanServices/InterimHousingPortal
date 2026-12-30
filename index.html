@@ -23025,8 +23025,8 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
   /* ==========================================================================
      West Hollywood affiliation form, one on file per enrolled client
      (Holloway and Glendale). Uploaded from the client record or from the list
-     under the caseload. City admins see that a form is on file and its date,
-     but not the file, because the form carries the client's name.
+     under the caseload. City admins can open a form but not upload, replace
+     or remove one.
 
      Needs migration weho_affiliation_forms. Without it this stays hidden.
      ========================================================================== */
@@ -23137,7 +23137,7 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     const f = App.affiliationFormFor(c.id), manage = canManage(), label = esc(idOf(c));
     sec.innerHTML = `<div class="form-section-title">West Hollywood Affiliation Form</div>
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${statusBadge(f)}
-        ${manage && f ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-open>Open form</button>` : ''}
+        ${f ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-open>Open form</button>` : ''}
         ${manage ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-upload aria-label="${f ? 'Replace' : 'Upload'} affiliation form for ${label}">${f ? 'Replace form' : 'Upload form'}</button>` : ''}
         ${manage && f ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-remove>Remove</button>` : ''}</div>`;
     const redraw = () => { if (sec.isConnected) drawSection(sec, c); if (App.view === 'clients') drawCard(); };
@@ -23182,13 +23182,13 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
     card.innerHTML = `<h2 class="page-title" style="font-size:1.1rem;margin:0">West Hollywood Affiliation Forms</h2>
       <div class="page-subtitle" style="margin-bottom:10px">${active.length - missing.length} of ${active.length} active clients have a form on file</div>
       <div data-aff-host></div>
-      <div class="client-table-wrap"><table class="client-table"><thead><tr><th>Client</th><th>Form</th>${manage ? '<th>Actions</th>' : ''}</tr></thead>
+      <div class="client-table-wrap"><table class="client-table"><thead><tr><th>Client</th><th>Form</th><th>Actions</th></tr></thead>
       <tbody>${list.map(c => { const f = App.affiliationFormFor(c.id); return `<tr>
         <td><strong>${esc(idOf(c))}</strong>${admin ? '' : ` <span class="field-hint">${esc(App.clientName(c) || '')}</span>`}</td>
         <td>${statusBadge(f)}</td>
-        ${manage ? `<td>${f ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-open="${esc(f.id)}" aria-label="Open affiliation form for ${esc(idOf(c))}">Open form</button>`
-          : `<button type="button" class="btn btn-ghost btn-sm" data-aff-upload="${esc(c.id)}" aria-label="Upload affiliation form for ${esc(idOf(c))}">Upload form</button>`}</td>` : ''}</tr>`; }).join('')
-        || `<tr><td colspan="${manage ? 3 : 2}" class="empty-table-state">No active clients.</td></tr>`}</tbody></table></div>`;
+        <td>${f ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-open="${esc(f.id)}" aria-label="Open affiliation form for ${esc(idOf(c))}">Open form</button>`
+          : manage ? `<button type="button" class="btn btn-ghost btn-sm" data-aff-upload="${esc(c.id)}" aria-label="Upload affiliation form for ${esc(idOf(c))}">Upload form</button>` : ''}</td></tr>`; }).join('')
+        || `<tr><td colspan="3" class="empty-table-state">No active clients.</td></tr>`}</tbody></table></div>`;
     el.appendChild(card);
     card.querySelectorAll('[data-aff-open]').forEach(b => b.addEventListener('click', () => App.openAffiliationForm(b.dataset.affOpen)));
     card.querySelectorAll('[data-aff-upload]').forEach(b => b.addEventListener('click', () => {
