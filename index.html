@@ -2178,7 +2178,7 @@ const CONFIG = {
       'Other',
       'Unknown'
     ],
-    languageKeys: ['English','Spanish','Russian','Farsi','Other']
+    languageKeys: ['English','Spanish','Russian','Farsi','Other','Unknown']
   },
 
   SCOPE_ROWS: [
@@ -3226,7 +3226,8 @@ const App = {
 
   statusBadge(st) {
     const cls = st === 'accepted' ? 'green' : (st === 'revision_requested' || st === 'returned' || st === 'voided') ? 'red' : (st === 'submitted' || st === 'resubmitted') ? 'navy' : 'amber';
-    const label = (st || 'incomplete').replaceAll('_',' ');
+    const text = (st || 'incomplete').replace(/[_-]/g,' ');
+    const label = text.charAt(0).toUpperCase() + text.slice(1);
     // Append a visually-hidden status word so screen readers do not rely on color alone.
     return `<span class="badge badge-${cls}"><span class="sr-only">Status: </span>${this.escape(label)}</span>`;
   },
@@ -3600,7 +3601,7 @@ const App = {
   },
   languageKeyForClient(c) {
     const l = String(c.primary_language || c.household_language || c.language || '').toLowerCase();
-    if (!l) return 'Other';
+    if (!l) return 'Unknown';
     if (l.includes('english')) return 'English';
     if (l.includes('spanish')) return 'Spanish';
     if (l.includes('russian')) return 'Russian';
@@ -6445,9 +6446,9 @@ const App = {
     document.getElementById('client-title').textContent = id ? `Client Profile · ${this.escape(this.clientDisplayId(c))}` : 'New Client Intake';
     document.getElementById('client-body').innerHTML=`<div class="notice navy"><div><svg class="n-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01"/><path d="M11 12h1v4h1"/></svg></div><div>Start with intake. Add the rest as the case moves forward.</div></div><div class="wizard-steps"><div class="wizard-step"><div class="num">Step 1</div><div class="name">Intake & Demographics</div></div><div class="wizard-step"><div class="num">Step 2</div><div class="name">Housing & Case Management</div></div><div class="wizard-step"><div class="num">Step 3</div><div class="name">Services / Exit if applicable</div></div></div><div class="client-entry-layout"><div>
       <div class="form-section"><div class="form-section-title">Intake & Demographics</div><div class="client-form-grid"><div class="field-group"><label class="field-label required">HMIS ID</label><input id="cf-hmis-id" class="field-input" value="${this.escape(c.id||c.hmis_unique_identifier||c.agency_client_id||'')}" placeholder="HMIS Unique Identifier"></div><div class="field-group"><label class="field-label required">Entry Date</label><input id="cf-entry-date" type="date" class="field-input" value="${this.dateOnly(c.entry_date)}"></div><div class="field-group"><label class="field-label">Current Status</label><div class="segmented-row" data-status-group>${['Active','Scheduled Exit','Exited'].map(v=>`<button type="button" class="segment-btn ${status===v?'active':''}" data-status="${v}">${v}</button>`).join('')}</div><input type="hidden" id="cf-status" value="${this.escape(status)}"></div><div class="field-group"><label class="field-label">Room / Bed Assignment</label><input id="cf-room-number" class="field-input" value="${this.escape(c.room_assignment||'')}" placeholder="e.g., Room 7, 102, Bed A, Unassigned"></div></div></div>
-      <div class="form-section"><div class="form-section-title">Demographics</div><div class="client-form-grid"><div class="field-group"><label class="field-label">Client Name <span class="field-hint">Agency use only</span></label><input id="cf-client-name" class="field-input" value="${this.escape(c.client_name||'')}"></div><div class="field-group"><label class="field-label">Age</label><input id="cf-age" type="number" class="field-input" value="${c.age||''}"></div><div class="field-group"><label class="field-label">Gender Identity</label><select id="cf-gender" class="field-select"><option></option>${opt(this.hmisGenderOptions(), c.gender)}</select><div id="cf-gender-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required">Please specify gender identity</label><input id="cf-gender-other" class="field-input" value="${this.escape(c.gender_other||'')}"></div><div class="field-hint">Transgender experience is recorded separately below.</div></div><div class="field-group"><label class="field-label">Transgender Experience</label><select id="cf-transgender-status" class="field-select"><option></option>${opt(['Yes','No','Questioning','Client doesn’t know','Client prefers not to answer','Data not collected'], c.transgender_status)}</select></div><div class="field-group"><label class="field-label">Race / Ethnicity</label><select id="cf-race" class="field-select"><option></option>${opt(this.hmisRaceEthnicityOptions(), c.race_ethnicity)}</select><div id="cf-race-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required">Please specify race/ethnicity</label><input id="cf-race-other" class="field-input" value="${this.escape(c.race_ethnicity_other||'')}"></div></div><div class="field-group"><label class="field-label">Primary Language</label><select id="cf-primary-language" class="field-select"><option></option>${opt(['English','Spanish','Russian','Farsi','Other'], c.primary_language||c.household_language||c.language)}</select><div id="cf-primary-language-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required">Please specify language</label><input id="cf-primary-language-other" class="field-input" value="${this.escape(c.primary_language_other||'')}"></div></div>${this.yesNoSegment('cf-veteran','Veteran Status',c.veteran)}${this.yesNoSegment('cf-disability','Disability Status',c.disability)}</div><details style="margin-top:12px;"><summary class="field-label" style="cursor:pointer;">Additional Information</summary><div class="client-form-grid" style="margin-top:12px;"><div class="field-group"><label class="field-label">Income at Entry</label><input id="cf-income-entry" type="number" class="field-input" value="${c.income_at_entry||''}"></div></div></details></div>
+      <div class="form-section"><div class="form-section-title">Demographics</div><div class="client-form-grid"><div class="field-group"><label class="field-label">Client Name <span class="field-hint">Agency use only</span></label><input id="cf-client-name" class="field-input" value="${this.escape(c.client_name||'')}"></div><div class="field-group"><label class="field-label">Age</label><input id="cf-age" type="number" class="field-input" value="${c.age||''}"></div><div class="field-group"><label class="field-label">Gender Identity</label><select id="cf-gender" class="field-select"><option></option>${opt(this.hmisGenderOptions(), c.gender)}</select><div id="cf-gender-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required">Please specify gender identity</label><input id="cf-gender-other" class="field-input" value="${this.escape(c.gender_other||'')}"></div><div class="field-hint">Transgender experience is recorded separately below.</div></div><div class="field-group"><label class="field-label">Transgender Experience</label><select id="cf-transgender-status" class="field-select"><option></option>${opt(['Yes','No','Questioning','Client doesn’t know','Client prefers not to answer','Data not collected'], c.transgender_status)}</select></div><div class="field-group"><label class="field-label">Race / Ethnicity</label><select id="cf-race" class="field-select"><option></option>${opt(this.hmisRaceEthnicityOptions(), c.race_ethnicity)}</select><div id="cf-race-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required">Please specify race/ethnicity</label><input id="cf-race-other" class="field-input" value="${this.escape(c.race_ethnicity_other||'')}"></div></div><div class="field-group"><label class="field-label">Primary Language</label><select id="cf-primary-language" class="field-select"><option></option>${opt(['English','Spanish','Russian','Farsi','Other'], c.primary_language||c.household_language||c.language)}</select><div id="cf-primary-language-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required">Please specify language</label><input id="cf-primary-language-other" class="field-input" value="${this.escape(c.primary_language_other||'')}"></div></div>${this.yesNoSegment('cf-veteran','Veteran Status',c.veteran)}${this.yesNoSegment('cf-disability','Disability Status',c.disability)}</div><details style="margin-top:12px;"><summary class="field-label" style="cursor:pointer;">Additional Information</summary><div class="client-form-grid" style="margin-top:12px;"><div class="field-group"><label class="field-label">Income at Entry</label><input id="cf-income-entry" type="number" class="field-input" value="${c.income_at_entry??''}"></div></div></details></div>
       <div class="form-section"><div class="form-section-title">Housing & Case Management</div><div class="housing-progress">${this.housingProgressOptions().map(v=>`<button type="button" class="hp-step ${progress===v?'active':''}" data-housing-progress="${this.escape(v)}">○ ${this.escape(v)}</button>`).join('')}</div><input type="hidden" id="cf-housing-plan" value="${this.escape(progress)}"><div class="client-form-grid" style="margin-top:14px;"><div class="field-group"><label class="field-label">Expected Exit Date</label><input id="cf-expected-exit" type="date" class="field-input" value="${this.dateOnly(c.expected_exit_date)}"></div><div class="field-group full"><label class="field-label">Intake Milestones</label><div class="field-hint" style="margin-bottom:8px;">Check each item when complete. The date defaults to intake.</div><div class="reason-list">${this.intakeMilestoneDefs().map(m=>{const val=this.dateOnly(c[m.col]);return `<label class="reason-row" style="display:flex;align-items:center;gap:10px;"><input type="checkbox" class="cf-milestone-check" data-milestone="${m.id}" ${val?'checked':''}><span style="flex:1;">${this.escape(m.label)}</span><input id="${m.id}" type="date" class="field-input cf-milestone-date" style="max-width:172px;" value="${val}" ${val?'':'disabled'}></label>`}).join('')}</div><button type="button" class="btn btn-ghost btn-sm" id="cf-milestones-all" style="margin-top:8px;">Mark all three complete at intake date</button></div></div></div>
-      <div id="cf-exit-section" class="form-section exit-section ${status==='Exited'?'':'is-hidden'}"><div class="form-section-title">Exit Information</div><div class="client-form-grid"><div class="field-group"><label class="field-label">Exit Date</label><input id="cf-exit-date" type="date" class="field-input" value="${this.dateOnly(c.exit_date)}"></div><div class="field-group"><label class="field-label">Exit Destination</label><select id="cf-exit-type" class="field-select"><option></option>${opt(this.exitDestinationOptions(), c.exit_destination_type)}</select><div id="cf-exit-type-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required">Please describe exit destination</label><input id="cf-exit-type-other" class="field-input" value="${this.escape(c.exit_destination_other||'')}"></div></div><div class="field-group full"><label class="field-label">Reason for Exit</label><div class="field-hint" style="margin-bottom:7px;">Select every reason that applies.</div><div class="reason-list" id="cf-exit-reason-list">${this.exitReasonOptions().map((r,i)=>`<label class="reason-row"><input type="checkbox" class="cf-exit-reason" id="cf-exit-reason-${i}" value="${this.escape(r)}" ${selectedReasons.includes(r)?'checked':''}><span>${this.escape(r)}</span></label>`).join('')}</div><div id="cf-exit-reason-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required" for="cf-exit-reason-other">Please specify reason for exit</label><input id="cf-exit-reason-other" class="field-input" value="${this.escape(c.exit_reason_other||'')}"></div></div><div class="field-group"><label class="field-label">Specific Destination / Notes</label><input id="cf-exit-destination" class="field-input" value="${this.escape(c.exit_destination||'')}"></div><div class="field-group"><label class="field-label">Income at Exit</label><input id="cf-income-exit" type="number" class="field-input" value="${c.income_at_exit||''}"></div><div class="field-group full"><label class="field-label">Outcome Notes</label><textarea id="cf-exit-notes" class="field-textarea">${this.escape(c.exit_notes||'')}</textarea></div></div></div>
+      <div id="cf-exit-section" class="form-section exit-section ${status==='Exited'?'':'is-hidden'}"><div class="form-section-title">Exit Information</div><div class="client-form-grid"><div class="field-group"><label class="field-label">Exit Date</label><input id="cf-exit-date" type="date" class="field-input" value="${this.dateOnly(c.exit_date)}"></div><div class="field-group"><label class="field-label">Exit Destination</label><select id="cf-exit-type" class="field-select"><option></option>${opt(this.exitDestinationOptions(), c.exit_destination_type)}</select><div id="cf-exit-type-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required">Please describe exit destination</label><input id="cf-exit-type-other" class="field-input" value="${this.escape(c.exit_destination_other||'')}"></div></div><div class="field-group full"><label class="field-label">Reason for Exit</label><div class="field-hint" style="margin-bottom:7px;">Select every reason that applies.</div><div class="reason-list" id="cf-exit-reason-list">${this.exitReasonOptions().map((r,i)=>`<label class="reason-row"><input type="checkbox" class="cf-exit-reason" id="cf-exit-reason-${i}" value="${this.escape(r)}" ${selectedReasons.includes(r)?'checked':''}><span>${this.escape(r)}</span></label>`).join('')}</div><div id="cf-exit-reason-other-wrap" class="other-specify-wrap" style="display:none;margin-top:8px;"><label class="field-label required" for="cf-exit-reason-other">Please specify reason for exit</label><input id="cf-exit-reason-other" class="field-input" value="${this.escape(c.exit_reason_other||'')}"></div></div><div class="field-group"><label class="field-label">Specific Destination / Notes</label><input id="cf-exit-destination" class="field-input" value="${this.escape(c.exit_destination||'')}"></div><div class="field-group"><label class="field-label">Income at Exit</label><input id="cf-income-exit" type="number" class="field-input" value="${c.income_at_exit??''}"></div><div class="field-group full"><label class="field-label">Outcome Notes</label><textarea id="cf-exit-notes" class="field-textarea">${this.escape(c.exit_notes||'')}</textarea></div></div></div>
       <div class="form-section"><div class="form-section-title">Service Contacts</div><div class="field-hint" style="margin-bottom:8px;">${services.length} contact${services.length===1?'':'s'} on file.</div><div class="recent-service-list">${recent}</div><button class="btn btn-ghost btn-sm" id="cf-add-service" ${id?'':'disabled'}>+ Add Service</button><div class="field-hint" style="margin-top:6px;">Save the client before adding services.</div></div><div class="form-section"><div class="form-section-title">Income / Benefits Updates</div>${recentUpdates}<button class="btn btn-ghost btn-sm" id="cf-add-update" ${id?'':'disabled'}>+ Add Update</button><div class="field-hint" style="margin-top:6px;">Save the client before adding an update. One update per quarter.</div></div><div id="cf-quality" class="data-quality-list"></div>
     </div>${this.reportingSummaryHtml({...c,housing_plan_status:progress})}</div>`;
     this.openOverlay('client');
@@ -6487,6 +6488,9 @@ const App = {
     refresh();
   };
 
+  // Blank stays blank; a typed 0 is kept as no income.
+  App.moneyOrNull = v => { const t=String(v??'').trim(); if(!t) return null; const n=Number(t); return Number.isFinite(n) ? n : null; };
+
   App.saveClient = async function(){
     const hmis=document.getElementById('cf-hmis-id').value.trim();
     const id=this.currentClientId || hmis;
@@ -6514,12 +6518,14 @@ const App = {
       primary_language_other:document.getElementById('cf-primary-language-other')?.value.trim()||null,
       veteran:document.getElementById('cf-veteran').value||null,
       disability:document.getElementById('cf-disability').value||null,
-      income_at_entry:Number(document.getElementById('cf-income-entry')?.value||0)||null,
+      income_at_entry:this.moneyOrNull(document.getElementById('cf-income-entry')?.value),
       housing_plan_status:document.getElementById('cf-housing-plan').value||null,
       expected_exit_date:document.getElementById('cf-expected-exit').value||null,
       housing_assessment_completed:document.getElementById('cf-housing-assessment')?.value||null,
       benefits_screening_completed:document.getElementById('cf-benefits-screening')?.value||null,
       income_verification_completed:document.getElementById('cf-income-verification')?.value||null,
+      client_status:['Active','Scheduled Exit','Exited'].includes(status) ? status : 'Active',
+      status:status==='Exited' ? 'Exited' : 'Active',
       exit_date:status==='Exited' ? (document.getElementById('cf-exit-date').value||null) : null,
       exit_destination_type:exitType,
       exit_destination_other:status==='Exited' ? (document.getElementById('cf-exit-type-other')?.value.trim()||null) : null,
@@ -6534,7 +6540,7 @@ const App = {
       exit_reason_other:status==='Exited' ? (document.getElementById('cf-exit-reason-other')?.value.trim()||null) : null,
       follow_up_planned:status==='Exited' && defs.goal==='Yes' ? 'Yes' : null,
       exit_notes:status==='Exited' ? (document.getElementById('cf-exit-notes').value.trim()||null) : null,
-      income_at_exit:status==='Exited' ? (Number(document.getElementById('cf-income-exit')?.value||0)||null) : null,
+      income_at_exit:status==='Exited' ? this.moneyOrNull(document.getElementById('cf-income-exit')?.value) : null,
       updated_by:this.user?.email||null,
       updated_at:new Date().toISOString()
     };
@@ -7276,6 +7282,8 @@ const App = {
     return p.daysSince !== undefined && p.daysSince > 14;
   };
 
+  App.needsHousingPlan = c => !c.housing_plan_completed && (!c.housing_plan_status || String(c.housing_plan_status).toLowerCase().includes('not'));
+
   App.censusSnapshot = function(){
     const today = this.today();
     const clients = this.data.clients||[];
@@ -7288,7 +7296,7 @@ const App = {
     const losVals = active.map(c=>this.clientBedNights(c, this.dateOnly(c.entry_date), today)).filter(v=>v>0);
     const avgLos = losVals.length ? Math.round(losVals.reduce((a,b)=>a+b,0)/losVals.length) : 0;
     const longStay = active.filter(c=>this.clientBedNights(c, this.dateOnly(c.entry_date), today) >= 180);
-    const noPlan = active.filter(c=>!c.housing_plan_status || String(c.housing_plan_status).toLowerCase().includes('not'));
+    const noPlan = active.filter(c=>this.needsHousingPlan(c));
     const quiet = active.filter(c=>this.hasContactGap(c));
     const plannedExits = active.filter(c=>c.expected_exit_date && this.dateOnly(c.expected_exit_date) <= this.addMonthsDate(today,1));
     return { capacity, active, pending, open: Math.max(0, capacity-active.length), movedIn30, movedOut30, avgLos, longStay, noPlan, quiet, plannedExits };
@@ -7338,7 +7346,7 @@ const App = {
     const cf = this._caseloadFilter;
     const term = (cf.q||'').trim().toLowerCase();
     const filtered = activeRaw.filter(c=>{
-      if (cf.flag === 'noplan' && c.housing_plan_status && !String(c.housing_plan_status).toLowerCase().includes('not')) return false;
+      if (cf.flag === 'noplan' && !this.needsHousingPlan(c)) return false;
       if (cf.flag === 'quiet' && !this.hasContactGap(c)) return false;
       if (cf.flag === 'pending' && this.clientStatus(c) !== 'Pending') return false;
       if (term) {
@@ -9992,7 +10000,7 @@ const App = {
       {label:'Permanent Housing Exits',value:`${h.permanent.length} / ${p.phTarget}`,sub:`${Math.min(100,phProgress||0)}% of current contract-year placement benchmark`,cls:phProgress>=100?'good':phProgress>=70?'warn':'primary'},
       {label:'Permanent Housing Share',value:h.phRate==null?'—':h.phRate+'%',sub:h.counted.length?`${h.permanent.length} of ${h.counted.length} counted exits`:'No counted exits yet',cls:'primary'},
       {label:'Occupancy YTD',value:p.occ.rate==null?'—':p.occ.rate+'%',sub:`${Number(p.occ.occupied||0).toLocaleString()} of ${Number(p.occ.available||0).toLocaleString()} bed nights`,cls:p.occ.rate>=90?'good':p.occ.rate>=80?'warn':'primary'},
-      {label:'6-Month Retention',value:p.ret.rate==null?'—':p.ret.rate+'%',sub:p.ret.completed?`${p.ret.stable} of ${p.ret.completed} completed checks still housed`:p.ret.eligible?`${p.ret.eligible} eligible check${p.ret.eligible===1?'':'s'} · none completed`:'No placements have reached 6 months',cls:p.ret.rate==null?'primary':p.ret.rate>=80?'good':p.ret.rate>=60?'warn':'bad'},
+      {label:'6-Month Retention',value:p.ret.rate==null?'—':p.ret.rate+'%',sub:p.ret.completed?`${p.ret.stable} of ${p.ret.completed} completed checks still housed`:p.ret.eligible?`${p.ret.eligible} eligible check${p.ret.eligible===1?'':'s'} · none completed`:'No placements from this contract year have reached 6 months',cls:p.ret.rate==null?'primary':p.ret.rate>=80?'good':p.ret.rate>=60?'warn':'bad'},
       {label:'Current Census',value:`${p.current} / ${p.capacity}`,sub:`${Math.max(0,p.capacity-p.current)} open bed${Math.max(0,p.capacity-p.current)===1?'':'s'}`,cls:'primary'}
     ];
     return `<div class="ytd-kpi-grid">${cards.map(c=>`<div class="ytd-kpi ${c.cls}"><div class="label">${this.escape(c.label)}</div><div class="value">${c.value}</div><div class="sub">${c.sub}</div></div>`).join('')}</div>`;
@@ -22247,8 +22255,8 @@ Willoughby Ave.|7463-7949 O;8159-8299 O;8300-8328`;
       { key:'age', label:'Age missing', why:'Left out of the age and gender table.',
         list: served.filter(c => !this.ageBandForClient(c)) },
       { key:'gender', label:'Gender missing', why:'Counted as unknown gender.', list: served.filter(c => blank(c.gender)) },
-      { key:'race', label:'Race / ethnicity missing', why:'Left out of the race and ethnicity table.', list: served.filter(c => blank(c.race_ethnicity)) },
-      { key:'lang', label:'Household language missing', why:'Left out of the language table.', list: served.filter(c => blank(c.primary_language)) },
+      { key:'race', label:'Race / ethnicity missing', why:'Counted as unknown race and ethnicity.', list: served.filter(c => blank(c.race_ethnicity)) },
+      { key:'lang', label:'Household language missing', why:'Counted as unknown language.', list: served.filter(c => blank(c.primary_language)) },
       { key:'no-svc', label:'No services or case notes this month', why:'Active participants should have at least one recorded contact each month.',
         list: served.filter(c => this.clientStatus(c, asOf) === 'Active' && this.dateOnly(c.entry_date) < e && !svcIds.has(c.id)) }
     ];
